@@ -1,16 +1,19 @@
 from datetime import date, datetime, timezone
 from unittest.mock import MagicMock, patch
 
+from sqlalchemy.dialects import postgresql
+
 from collector.signals import pipeline
 from collector.signals.base import Signal, SignalSource, SignalType, SourceError
 
 NOW = datetime(2026, 11, 20, tzinfo=timezone.utc)
 
 
-def _signal(url="https://x/1", tags=("python",), metric=1, source="github", topic="python"):
+def _signal(url="https://x/1", tags=("python",), metric=1, source="github", topic="python",
+            created_at=None):
     return Signal(
         source=source, type=SignalType.TREND, title="t", url=url,
-        tags=tags, metric=metric, published_at=NOW, topic=topic,
+        tags=tags, metric=metric, published_at=NOW, topic=topic, created_at=created_at,
     )
 
 
@@ -43,6 +46,19 @@ def test_merge_signals_unites_tags_and_keeps_best_metric():
     first = next(s for s in merged if s.url == "https://x/1")
     assert first.tags == ("python", "cli", "go")
     assert first.metric == 50
+
+
+def test_merge_signals_keeps_a_known_creation_date():
+    created = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    [merged] = pipeline.merge_signals([_signal(), _signal(created_at=created)])
+    assert merged.created_at == created
+
+
+def test_upsert_does_not_erase_a_known_creation_date():
+    db = MagicMock()
+    pipeline._upsert_signals(db, [_signal()])
+    sql = str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "created_at = coalesce(excluded.created_at, signals.created_at)" in sql
 
 
 def test_same_url_from_different_sources_is_not_merged():

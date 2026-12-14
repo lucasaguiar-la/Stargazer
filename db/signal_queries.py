@@ -34,6 +34,7 @@ def window_series(
             SignalRecord.themes,
             SignalRecord.metric_label,
             SignalRecord.published_at,
+            SignalRecord.created_at,
         )
         .join(SignalRecord, SignalRecord.id == SignalSnapshot.signal_id)
         .where(SignalSnapshot.snapshot_date >= since)

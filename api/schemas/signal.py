@@ -91,6 +91,7 @@ class TrendingTopSignalOut(BaseModel):
     metric: int
     metric_label: str
     velocity_per_day: Optional[float] = None  # set when the source is ranked by growth speed
+    velocity_estimated: bool = False  # average since creation, not measured on snapshots yet
 
 
 class TrendingSourceOut(BaseModel):
@@ -139,7 +140,7 @@ class TrendingSkippedSourceOut(BaseModel):
 
 class TrendingAwaitingOut(BaseModel):
     source: str
-    signals: int  # signals without two snapshots yet, so no growth speed
+    signals: int  # signals with no growth speed: one snapshot and no creation date
 
 
 class RisingSignalOut(BaseModel):
@@ -151,8 +152,11 @@ class RisingSignalOut(BaseModel):
     metric: int  # latest total (e.g. stars)
     metric_label: str
     velocity_per_day: float
+    basis: str  # "measured" (our snapshots) or "estimated" (total / days since creation)
+    age_days: Optional[int] = None  # days since creation, only on estimates
     days_observed: int
-    change: int  # total gained (or lost) between the first and the last snapshot
+    # Total gained (or lost) between the first and the last snapshot; null on estimates.
+    change: Optional[int] = None
     first_seen: date
     last_seen: date
 
@@ -160,7 +164,7 @@ class RisingSignalOut(BaseModel):
 class RisingOut(BaseModel):
     window_days: int
     generated_at: datetime
-    awaiting_history: int  # signals still without a measurable speed
+    awaiting_history: int  # signals with no speed at all, not even an estimate
     data: list[RisingSignalOut]
 
 

@@ -4,8 +4,8 @@ import pytest
 
 from collector.signals.registry import cumulative_sources
 from core.signal_scoring import ScoringConfig, SignalPoint, score_topics
-from core.signal_velocity import velocity_per_day
-from datetime import datetime, timezone
+from core.signal_velocity import ESTIMATED, MEASURED, growth_speed, velocity_per_day
+from datetime import datetime, timedelta, timezone
 
 D = date(2026, 11, 20)
 
@@ -40,6 +40,46 @@ def test_minimum_days_between_snapshots():
     points = [(D, 10), (date(2026, 11, 22), 30)]
     assert velocity_per_day(points, min_days=2)["per_day"] == 10.0
     assert velocity_per_day(points, min_days=3) is None
+
+
+def _created(day):
+    return datetime(2026, 11, day, 23, 0, tzinfo=timezone.utc)
+
+
+def test_one_snapshot_is_estimated_from_the_age():
+    speed = growth_speed([(date(2026, 11, 20), 300)], _created(10))
+    assert speed["basis"] == ESTIMATED and speed["per_day"] == 30.0  # 300 stars / 10 days
+    assert speed["age_days"] == 10 and speed["days_observed"] == 0 and speed["change"] is None
+    assert speed["first_date"] == speed["last_date"] == date(2026, 11, 20)
+
+
+def test_the_measured_speed_replaces_the_estimate_on_the_second_day():
+    speed = growth_speed([(D, 300), (date(2026, 11, 21), 302)], _created(10))
+    assert speed["basis"] == MEASURED and speed["per_day"] == 2.0
+    assert speed["change"] == 2 and speed["age_days"] is None
+
+
+def test_estimate_uses_the_latest_snapshot_while_the_span_is_below_the_minimum():
+    points = [(date(2026, 11, 22), 130), (D, 100)]
+    speed = growth_speed(points, _created(12), min_days=3)
+    assert speed["basis"] == ESTIMATED and speed["per_day"] == 13.0  # 130 / 10 days
+    assert speed["days_observed"] == 2
+
+
+def test_a_repository_created_today_counts_one_day():
+    speed = growth_speed([(D, 80)], datetime(2026, 11, 20, 8, 0, tzinfo=timezone.utc))
+    assert speed["age_days"] == 1 and speed["per_day"] == 80.0
+
+
+def test_age_is_counted_in_utc_dates():
+    # 22:00 at -03:00 on the 10th is already the 11th in UTC.
+    created = datetime(2026, 11, 10, 22, 0, tzinfo=timezone(timedelta(hours=-3)))
+    assert growth_speed([(D, 90)], created)["age_days"] == 9
+
+
+def test_no_speed_without_snapshots_on_two_days_or_a_creation_date():
+    assert growth_speed([(D, 10)], None) is None
+    assert growth_speed([], _created(10)) is None
 
 
 def test_only_github_is_a_cumulative_source():

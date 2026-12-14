@@ -45,10 +45,15 @@ class Signal:
     # Extra engagement numbers, only for sources that have them (GitHub issues).
     reactions_total: Optional[int] = None  # every reaction, of any kind
     comments_count: Optional[int] = None
+    # When the item was created upstream. Only needed by cumulative metrics, to
+    # estimate a growth speed before there are snapshots (GitHub repositories).
+    created_at: Optional[datetime] = None
 
     def __post_init__(self) -> None:
         if self.published_at.tzinfo is None:
             raise ValueError("Signal.published_at must be timezone-aware")
+        if self.created_at is not None and self.created_at.tzinfo is None:
+            raise ValueError("Signal.created_at must be timezone-aware")
 
 
 def from_timestamp(ts: float) -> datetime:

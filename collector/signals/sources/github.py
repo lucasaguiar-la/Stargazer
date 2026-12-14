@@ -170,6 +170,7 @@ class GitHubSource(SignalSource):
             title = f"{title} — {description[:120]}"
         repo_topics = repo.get("topics") or []
         tags = [topic, *repo_topics]
+        created_at = repo.get("created_at")
         return Signal(
             source=self.name,
             type=self.signal_type,
@@ -181,6 +182,7 @@ class GitHubSource(SignalSource):
             metric_label="stars",
             topic=topic,
             published_at=from_iso(repo["pushed_at"]),
+            created_at=from_iso(created_at) if created_at else None,
         )
 
     # -- filters --------------------------------------------------------------

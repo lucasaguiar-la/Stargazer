@@ -228,7 +228,7 @@ function TopicCard({ topic, rank }) {
                 </ExternalTitle>
                 <span className="text-soft">
                   {s.basis === 'velocity' && s.top_signal.velocity_per_day != null
-                    ? `${fmtVelocity(s.top_signal.velocity_per_day)} ${s.top_signal.metric_label}/dia`
+                    ? `${s.top_signal.velocity_estimated ? '≈ ' : ''}${fmtVelocity(s.top_signal.velocity_per_day)} ${s.top_signal.metric_label}/dia${s.top_signal.velocity_estimated ? ' (estimativa)' : ''}`
                     : `${fmtNumber(s.top_signal.metric)} ${s.top_signal.metric_label}`}
                   {' · '}p{Math.round(s.top_signal.percentile)}
                   {' · '}
@@ -366,6 +366,7 @@ function TrendingTab({ languages }) {
 
 function RisingRow({ item, rank }) {
   const positive = item.velocity_per_day >= 0
+  const estimated = item.basis === 'estimated'
   // GitHub titles come as "owner/repo — description".
   const [name, ...rest] = item.title.split(' — ')
   const description = rest.join(' — ')
@@ -384,18 +385,30 @@ function RisingRow({ item, rank }) {
             <p className="text-soft text-xs line-clamp-2 leading-relaxed">{description}</p>
           )}
           <p className="text-xs text-soft">
-            {fmtNumber(item.metric)} {item.metric_label} no total · observado por{' '}
-            {item.days_observed} {item.days_observed === 1 ? 'dia' : 'dias'}
+            {fmtNumber(item.metric)} {item.metric_label} no total ·{' '}
+            {estimated
+              ? `criado há ${fmtNumber(item.age_days)} ${item.age_days === 1 ? 'dia' : 'dias'}`
+              : `observado por ${item.days_observed} ${item.days_observed === 1 ? 'dia' : 'dias'}`}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           <span className={`font-mono text-sm tabular ${positive ? 'text-up' : 'text-down'}`}>
+            {estimated ? '≈ ' : ''}
             {fmtVelocity(item.velocity_per_day)}/dia
           </span>
-          <span className="text-xs font-mono text-soft tabular">
-            {item.change >= 0 ? '+' : ''}
-            {fmtNumber(item.change)} na janela
-          </span>
+          {estimated ? (
+            <span
+              className="text-xs text-soft"
+              title="Média desde a criação (estrelas ÷ dias). A medida nos nossos snapshots substitui quando houver dois dias de histórico."
+            >
+              estimativa
+            </span>
+          ) : (
+            <span className="text-xs font-mono text-soft tabular">
+              {item.change >= 0 ? '+' : ''}
+              {fmtNumber(item.change)} na janela
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -431,8 +444,8 @@ function RisingTab({ languages }) {
         <ErrorState onRetry={retry} />
       ) : items.length === 0 ? (
         <EmptyState
-          message="Nenhum repositório com velocidade medida."
-          hint="A velocidade exige dois snapshots em dias diferentes dentro da janela. Aguarde o próximo ciclo de coleta."
+          message="Nenhum repositório com velocidade para mostrar."
+          hint="Os repositórios aparecem a partir da primeira coleta, com a velocidade estimada pela idade. Aguarde o próximo ciclo de coleta."
         />
       ) : (
         <div className="grid gap-3">

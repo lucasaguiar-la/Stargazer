@@ -40,6 +40,7 @@ def test_github_source_maps_repositories_to_trend_signals():
                 "topics": ["cli", "python"],
                 "stargazers_count": 1234,
                 "pushed_at": "2026-11-20T10:00:00Z",
+                "created_at": "2026-09-01T08:30:00Z",
                 "license": {"key": "mit"},
             }
         ]
@@ -65,6 +66,7 @@ def test_github_source_maps_repositories_to_trend_signals():
     assert signal.metric == 1234 and signal.metric_label == "stars"
     assert signal.topic == "python"
     assert signal.published_at == datetime(2026, 11, 20, 10, 0, tzinfo=timezone.utc)
+    assert signal.created_at == datetime(2026, 9, 1, 8, 30, tzinfo=timezone.utc)
 
 
 def test_stackoverflow_source_maps_questions_and_sends_params():

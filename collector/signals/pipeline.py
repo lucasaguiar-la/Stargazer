@@ -45,6 +45,7 @@ def merge_signals(signals: Sequence[Signal]) -> list[Signal]:
             metric=max(existing.metric, signal.metric),
             reactions_total=_max_known(existing.reactions_total, signal.reactions_total),
             comments_count=_max_known(existing.comments_count, signal.comments_count),
+            created_at=existing.created_at or signal.created_at,
         )
     return list(merged.values())
 
@@ -69,6 +70,7 @@ def _upsert_signals(db: Session, signals: Sequence[Signal]) -> dict[tuple[str, s
                 "reactions_total": s.reactions_total,
                 "comments_count": s.comments_count,
                 "published_at": s.published_at,
+                "created_at": s.created_at,
             }
         )
     if not rows:
@@ -87,6 +89,8 @@ def _upsert_signals(db: Session, signals: Sequence[Signal]) -> dict[tuple[str, s
             "comments_count": stmt.excluded.comments_count,
             # GitHub's date is `pushed_at`, which moves; the trending decay needs it fresh.
             "published_at": stmt.excluded.published_at,
+            # It never changes upstream, so a missing value must not erase a known one.
+            "created_at": func.coalesce(stmt.excluded.created_at, SignalRecord.created_at),
             "collected_at": func.now(),
         },
     ).returning(SignalRecord.id, SignalRecord.source, SignalRecord.url)

@@ -34,6 +34,9 @@ class SignalPoint:
     # What the percentile is computed on when it isn't `metric`: the growth
     # speed (units per day) of a cumulative metric. None = use `metric`.
     rank_value: Optional[float] = None
+    # True when `rank_value` is an average since creation rather than a speed
+    # measured on snapshots (see core/signal_velocity.py).
+    estimated: bool = False
 
     @property
     def value(self) -> float:
@@ -168,6 +171,7 @@ def score_topics(
                     "metric": best["point"].metric,
                     "metric_label": best["point"].metric_label,
                     "velocity_per_day": best["point"].rank_value,
+                    "velocity_estimated": best["point"].estimated,
                 },
             }
         )

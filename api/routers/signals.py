@@ -40,7 +40,7 @@ from config.settings import settings
 from core.market_demand import compute_demand, market_config_from_settings
 from core.signal_growth import week_start, weekly_growth
 from core.signal_scoring import ScoringConfig, SignalPoint, score_topics
-from core.signal_velocity import velocity_per_day
+from core.signal_velocity import ESTIMATED, growth_speed
 from core.title_dedup import near_duplicates
 from db.market_queries import latest_readings
 from db.models import SignalRecord, SignalSnapshot
@@ -249,10 +249,12 @@ def trending_topics(
     `SIGNALS_TRENDING_MIN_SOURCES` independent sources back it. `language` keeps
     only the signals found under that language, so the ranking and the
     percentiles are those of the language. For GitHub the percentile ranks stars
-    gained per day (not total stars), and repositories with fewer than two
-    snapshots are reported in `awaiting_history`. Sources whose signals have no
-    themes (Reddit) don't take part, and `sources_without_themes` says which ones
-    were left out and why. Hacker News stories get theirs from their titles.
+    gained per day (not total stars): measured on our snapshots once a repository
+    has two, and until then estimated from its age (`velocity_estimated`). Only a
+    repository with neither is left out and counted in `awaiting_history`.
+    Sources whose signals have no themes (Reddit) don't take part, and
+    `sources_without_themes` says which ones were left out and why. Hacker News
+    stories get theirs from their titles.
 
     The rule behind `trending` is applied to the theme: it needs
     `SIGNALS_TRENDING_MIN_SOURCES` distinct sources that each have a signal of that
@@ -279,9 +281,9 @@ def trending_topics(
 
     # Each (signal, language) is ranked by its latest snapshot in the window,
     # except for cumulative metrics (GitHub stars): those are ranked by growth
-    # speed, measured on the snapshots, and wait until they have two. The signal
-    # then counts once under each of its themes (the same one under two
-    # languages keeps its best value).
+    # speed, measured on the snapshots or, before there are two, estimated from
+    # the age. The signal then counts once under each of its themes (the same one
+    # under two languages keeps a measured speed over an estimate, then the best).
     points: dict[tuple[int, str], SignalPoint] = {}
     languages_by_theme: dict[str, Counter] = {}
     awaiting: Counter = Counter()
@@ -319,12 +321,16 @@ def trending_topics(
         if not ranked_themes:
             continue
         rank_value = None
+        estimated = False
         if row.source in cumulative:
-            speed = velocity_per_day(entry["points"], settings.signals_velocity_min_days)
+            speed = growth_speed(
+                entry["points"], row.created_at, settings.signals_velocity_min_days
+            )
             if speed is None:
                 awaiting[row.source] += 1
                 continue
             rank_value = speed["per_day"]
+            estimated = speed["basis"] == ESTIMATED
         for theme in ranked_themes:
             languages_by_theme.setdefault(theme, Counter())[row.topic] += 1
             point = SignalPoint(
@@ -338,9 +344,11 @@ def trending_topics(
                 metric_label=row.metric_label,
                 published_at=row.published_at,
                 rank_value=rank_value,
+                estimated=estimated,
             )
             key = (row.signal_id, theme)
-            if key not in points or point.value > points[key].value:
+            kept = points.get(key)
+            if kept is None or (not point.estimated, point.value) > (not kept.estimated, kept.value):
                 points[key] = point
     result = score_topics(
         points.values(),
@@ -402,8 +410,10 @@ def rising_signals(
 
     GitHub's search can't sort by this, so it is measured on our snapshots:
     (stars in the last snapshot - stars in the first) / days between them,
-    inside the window. A repository needs two snapshots on different days to
-    have a speed; the others are counted in `awaiting_history`.
+    inside the window (`basis: measured`). A repository without two snapshots on
+    different days is ranked by an estimate, its stars / days since it was
+    created (`basis: estimated`). Only those with neither are left out and
+    counted in `awaiting_history`.
     """
     now = datetime.now(timezone.utc)
     since = now.date() - timedelta(days=window_days - 1)
@@ -417,7 +427,9 @@ def rising_signals(
     ranked, awaiting = [], 0
     for entry in series.values():
         row = entry["latest"]
-        speed = velocity_per_day(entry["points"], settings.signals_velocity_min_days)
+        speed = growth_speed(
+            entry["points"], row.created_at, settings.signals_velocity_min_days
+        )
         if speed is None:
             awaiting += 1
             continue
@@ -431,6 +443,8 @@ def rising_signals(
                 metric=row.metric,
                 metric_label=row.metric_label,
                 velocity_per_day=speed["per_day"],
+                basis=speed["basis"],
+                age_days=speed["age_days"],
                 days_observed=speed["days_observed"],
                 change=speed["change"],
                 first_seen=speed["first_date"],

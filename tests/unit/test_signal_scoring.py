@@ -151,7 +151,7 @@ def test_no_points_gives_empty_result():
 # --- endpoint ---------------------------------------------------------------
 
 def _seed(db, source, topic, first_id, metrics, snapshot_date, published_at, earlier=None,
-          theme=None):
+          theme=None, created_at=None):
     """Seed signals (searched under language `topic`, themed `theme`) with a snapshot on `snapshot_date`.
 
     `earlier` = (date, metrics) adds an older snapshot per signal, which GitHub
@@ -163,7 +163,7 @@ def _seed(db, source, topic, first_id, metrics, snapshot_date, published_at, ear
             SignalRecord(
                 id=sid, source=source, signal_type="trend", title=f"{source}{sid}",
                 url=f"https://{source}/{topic}/{i}", tags=[topic], themes=[theme or topic], metric=metric,
-                metric_label="m", published_at=published_at,
+                metric_label="m", published_at=published_at, created_at=created_at,
             )
         )
         db.add(
@@ -284,6 +284,48 @@ def test_rising_endpoint_respects_the_window(db_session):
     assert inside.data[0].velocity_per_day == 4.5  # (100 - 10) / 20 days
     outside = rising_signals(topic=None, window_days=7, limit=20, db=db_session)
     assert outside.data == [] and outside.awaiting_history == 1  # only the newest snapshot is in
+
+
+def test_github_is_ranked_from_the_first_collection_by_its_estimate(db_session):
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    _seed(db_session, "github", "python", 1, [500, 400, 300, 200, 100], today, now,
+          created_at=now - timedelta(days=10))
+    _seed(db_session, "stackoverflow", "python", 100, [30, 20, 10, 9, 8], today, now)
+
+    out = trending_topics(window_days=7, limit=20, trending_only=False, signal_type=None, language=None, category=None, db=db_session)
+    assert out.sources_scored == ["github", "stackoverflow"] and out.awaiting_history == []
+    github = next(s for s in out.data[0].sources if s.source == "github")
+    assert github.basis == "velocity" and github.top_signal.velocity_estimated is True
+    assert github.top_signal.velocity_per_day == 50.0  # 500 stars / 10 days
+    assert out.data[0].trending is True
+
+    rising = rising_signals(topic=None, window_days=7, limit=20, db=db_session)
+    assert rising.awaiting_history == 0
+    first = rising.data[0]
+    assert first.basis == "estimated" and first.velocity_per_day == 50.0
+    assert first.age_days == 10 and first.change is None and first.days_observed == 0
+
+
+def test_rising_mixes_estimates_with_measured_speeds(db_session):
+    now = datetime.now(timezone.utc)
+    today = now.date()
+    created = now - timedelta(days=100)
+    # Two snapshots: measured (+1/day), even though its lifetime average is 5/day.
+    _seed(db_session, "github", "python", 1, [500], today, now, created_at=created,
+          earlier=(today - timedelta(days=5), [495]))
+    # One snapshot: estimated, 300 / 100 days.
+    _seed(db_session, "github", "go", 10, [300], today, now, created_at=created)
+    # One snapshot and no creation date: still waiting.
+    _seed(db_session, "github", "rust", 20, [900], today, now)
+
+    out = rising_signals(topic=None, window_days=14, limit=20, db=db_session)
+    assert [(r.topic, r.basis, r.velocity_per_day) for r in out.data] == [
+        ("go", "estimated", 3.0),
+        ("python", "measured", 1.0),
+    ]
+    assert out.data[1].change == 5 and out.data[1].age_days is None
+    assert out.awaiting_history == 1
 
 
 # --- pipeline ---------------------------------------------------------------
