@@ -49,6 +49,7 @@ def test_github_source_maps_repositories_to_trend_signals():
         client=client, created_within_days=365, pushed_within_days=30,
         min_stars=50, max_stars=1000, exclude_forks=True, exclude_archived=True,
         repo_topics=["cli"], exclude_junk=True, min_readme_bytes=0, blocklist_top_n=0,
+        extra_windows_days=(),
     )
     [signal] = source.fetch_topic("python", 5)
 
@@ -309,7 +310,10 @@ def test_github_source_uses_the_configured_windows_by_default(monkeypatch):
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
     GitHubSource(client=client).fetch_topic("go", 3)
-    client.search_repositories.assert_called_once_with(
+    # The default 30-day window is narrower than 90; the default 90-day one adds nothing.
+    calls = client.search_repositories.call_args_list
+    assert [c.kwargs["created_within_days"] for c in calls] == [30, 90]
+    client.search_repositories.assert_called_with(
         language="go", per_page=15, created_within_days=90, pushed_within_days=14,
         min_stars=100, max_stars=5000, exclude_forks=False, exclude_archived=True,
         repo_topics=["cli", "ai"],  # normalised; the invalid one is dropped
@@ -320,7 +324,9 @@ def test_github_source_uses_the_configured_windows_by_default(monkeypatch):
 def test_github_source_can_turn_the_filters_off():
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
-    GitHubSource(client=client, created_within_days=0, pushed_within_days=0).fetch_topic("go", 3)
+    GitHubSource(
+        client=client, created_within_days=0, pushed_within_days=0, extra_windows_days=()
+    ).fetch_topic("go", 3)
     kwargs = client.search_repositories.call_args.kwargs
     assert kwargs["created_within_days"] == 0 and kwargs["pushed_within_days"] == 0
 

@@ -7,6 +7,7 @@ import pytest
 from collector.signals import junk
 from collector.signals.sources import github as github_module
 from collector.signals.sources.github import GitHubSource
+from config.settings import Settings, parse_day_list
 from db.famous_repos import famous_full_names
 from db.models import Repository, RepositorySnapshot
 
@@ -273,3 +274,97 @@ def test_everything_filtered_out_warns_with_the_reasons(caplog):
     message = caplog.records[-1].getMessage()
     assert "found 2 repositories" in message and "every one was filtered out" in message
     assert "awesome-list" in message and "no license" in message
+
+
+# --- creation windows ---------------------------------------------------------
+
+def _windowed_source(pools, **kwargs):
+    """A source whose search answers depend on the creation window: {days: [repo names]}."""
+    client = MagicMock()
+    client.search_repositories.side_effect = lambda **search: {
+        "items": [_repo(name) for name in pools.get(search["created_within_days"], [])]
+    }
+    client.get_readme_size.return_value = 2000
+    defaults = dict(
+        created_within_days=365, extra_windows_days=(30, 90), min_readme_bytes=0,
+        blocklist_top_n=0, require_license=True, exclude_junk=True,
+    )
+    defaults.update(kwargs)
+    return GitHubSource(client=client, **defaults), client
+
+
+def _names(signals):
+    return [s.url.rsplit("/", 1)[-1] for s in signals]
+
+
+def _searched_windows(client):
+    return [c.kwargs["created_within_days"] for c in client.search_repositories.call_args_list]
+
+
+def test_the_windows_take_turns_filling_the_limit():
+    source, client = _windowed_source({
+        30: ["new-a", "new-b", "new-c"],
+        90: ["mid-a", "mid-b", "mid-c"],
+        365: ["old-a", "old-b", "old-c"],
+    })
+    assert _names(source.fetch_topic("go", 6)) == [
+        "new-a", "mid-a", "old-a", "new-b", "mid-b", "old-b",
+    ]
+    assert _searched_windows(client) == [30, 90, 365]
+
+
+def test_a_repository_found_by_several_windows_counts_once():
+    source, _ = _windowed_source({
+        30: ["new-a"],
+        90: ["new-a", "mid-a"],
+        365: ["new-a", "mid-a", "old-a"],
+    })
+    assert _names(source.fetch_topic("go", 10)) == ["new-a", "mid-a", "old-a"]
+
+
+def test_a_window_that_runs_out_leaves_its_turns_to_the_others():
+    source, _ = _windowed_source({365: ["old-a", "old-b", "old-c", "old-d"]})
+    assert _names(source.fetch_topic("go", 3)) == ["old-a", "old-b", "old-c"]
+
+
+def test_the_readme_is_checked_once_and_only_for_repositories_pulled():
+    source, client = _windowed_source(
+        {30: ["new-a", "new-b"], 90: ["new-a", "mid-a"], 365: ["new-a", "old-a"]},
+        min_readme_bytes=500,
+    )
+    assert _names(source.fetch_topic("go", 3)) == ["new-a", "mid-a", "old-a"]
+    assert [c.args[0] for c in client.get_readme_size.call_args_list] == [
+        "acme/new-a", "acme/mid-a", "acme/old-a",
+    ]
+
+
+@pytest.mark.parametrize(
+    "widest, extra, searched",
+    [
+        (365, (90, 30, 30, 365, 700), [30, 90, 365]),  # sorted, unique, narrower only
+        (30, (30, 90), [30]),
+        (0, (30, 90), [30, 90, 0]),  # 0 = any age: the widest of all
+        (365, (), [365]),
+    ],
+)
+def test_only_windows_narrower_than_the_main_one_are_searched(widest, extra, searched):
+    source, client = _windowed_source({}, created_within_days=widest, extra_windows_days=extra)
+    source.fetch_topic("go", 5)
+    assert _searched_windows(client) == searched
+
+
+def test_an_empty_narrow_window_is_not_a_warning(caplog):
+    source, _ = _windowed_source({365: ["old-a"]})
+    with caplog.at_level("WARNING", logger="meridian.signals"):
+        assert _names(source.fetch_topic("swift", 5)) == ["old-a"]
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+def test_extra_windows_setting_is_validated():
+    assert parse_day_list("30, 90,") == [30, 90]
+    assert parse_day_list("") == []
+    assert Settings().signals_github_extra_windows_days == "30,90"
+    for bad in ("30,abc", "0", "-30"):
+        with pytest.raises(ValueError, match="SIGNALS_GITHUB_EXTRA_WINDOWS_DAYS"):
+            Settings(signals_github_extra_windows_days=bad)
+

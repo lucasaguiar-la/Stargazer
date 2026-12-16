@@ -1,12 +1,12 @@
 import time
 from collections import Counter
-from typing import Callable, Optional, Sequence
+from typing import Callable, Iterable, Iterator, Optional, Sequence
 
 from collector.github_client import GitHubClient, build_search_query, parse_repo_topics
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
 from collector.signals.junk import junk_reason
 from collector.signals.themes import extract_themes
-from config.settings import settings
+from config.settings import parse_day_list, settings
 
 OVERFETCH = 5  # candidates fetched per wanted signal: filters drop some (GitHub caps a page at 100)
 README_CACHE_SECONDS = 7 * 86400
@@ -45,6 +45,12 @@ class GitHubSource(SignalSource):
     qualifiers, all required) narrows the search further when set. `help_wanted` keeps only
     repositories with open `help wanted` and/or `good first issue` issues.
 
+    A search returns the most-starred first, so over one wide window every result
+    sits just under `max_stars` and the young repositories that grow fastest never
+    show up. So `extra_windows_days` adds narrower creation windows: one search per
+    window, and they take turns filling the limit (narrowest first, each
+    repository once).
+
     The results are then cleaned: junk (awesome-lists, courses and tutorials,
     dotfiles, mirrors, templates) is dropped, a license and a minimal README
     are required, and the repositories already on the stored top-N of the
@@ -72,6 +78,7 @@ class GitHubSource(SignalSource):
         min_readme_bytes: Optional[int] = None,
         blocklist_top_n: Optional[int] = None,
         blocklist_loader: Optional[Callable[[str, int], set[str]]] = None,
+        extra_windows_days: Optional[Sequence[int]] = None,
     ) -> None:
         self._client = client
         self._created_within_days = (
@@ -79,6 +86,15 @@ class GitHubSource(SignalSource):
             if created_within_days is None
             else created_within_days
         )
+        if extra_windows_days is None:
+            extra_windows_days = parse_day_list(settings.signals_github_extra_windows_days)
+        # Creation windows to search, narrowest first; the main one (0 = any age) is
+        # the widest, so an extra window that isn't narrower than it adds nothing.
+        widest = self._created_within_days
+        self._windows = [
+            *sorted({d for d in extra_windows_days if d > 0 and (widest <= 0 or d < widest)}),
+            widest,
+        ]
         self._pushed_within_days = (
             settings.signals_github_pushed_within_days
             if pushed_within_days is None
@@ -130,38 +146,71 @@ class GitHubSource(SignalSource):
     def fetch_topic(self, topic: str, limit: int) -> list[Signal]:
         if self._client is None:
             self._client = GitHubClient()
-        result = self._client.search_repositories(
-            language=topic, per_page=min(limit * OVERFETCH, 100), **self._search_args()
-        )
-        candidates = result.get("items", [])
-        if not candidates:
+        results = {
+            days: self._client.search_repositories(
+                language=topic,
+                per_page=min(limit * OVERFETCH, 100),
+                **self._search_args(days),
+            ).get("items", [])
+            for days in self._windows
+        }
+        found = {repo["full_name"].lower() for items in results.values() for repo in items}
+        if not found:
             self._warn_empty(topic)
             return []
 
         blocklist = self._blocklist(topic)
         rejected: Counter = Counter()
+        tried: set[str] = set()
+        queues = {
+            days: self._accepted(items, blocklist, tried, rejected)
+            for days, items in results.items()
+        }
+        taken: Counter = Counter()
         signals: list[Signal] = []
-        for repo in candidates:
-            if len(signals) >= limit:
-                break
-            reason = self._reject_reason(repo, blocklist) or self._readme_reason(repo)
-            if reason:
-                rejected[reason] += 1
-                continue
-            signals.append(self._to_signal(repo, topic))
+        while queues and len(signals) < limit:
+            for days, queue in list(queues.items()):
+                if len(signals) >= limit:
+                    break
+                repo = next(queue, None)
+                if repo is None:
+                    del queues[days]
+                    continue
+                signals.append(self._to_signal(repo, topic))
+                taken[f"{days}d" if days > 0 else "any age"] += 1
 
-        if rejected:
+        if rejected or len(self._windows) > 1:
             logger.info(
-                "GitHub source for %s: kept %d of %d candidates, dropped %s",
-                topic, len(signals), len(candidates), dict(rejected),
+                "GitHub source for %s: kept %d of %d candidates (by creation window: %s), "
+                "dropped %s",
+                topic, len(signals), len(found), dict(taken), dict(rejected),
             )
         if not signals:
             logger.warning(
                 "GitHub search for %s found %d repositories but every one was filtered out "
                 "(%s); loosen the junk/license/README/blocklist settings or the search filters",
-                topic, len(candidates), dict(rejected),
+                topic, len(found), dict(rejected),
             )
         return signals
+
+    def _accepted(
+        self, repos: Iterable[dict], blocklist: set[str], tried: set[str], rejected: Counter
+    ) -> Iterator[dict]:
+        """The repositories of one window that pass the filters and no window has tried.
+
+        Lazy on purpose: the README check costs an API call, so it only runs for the
+        repositories actually pulled.
+        """
+        for repo in repos:
+            key = repo["full_name"].lower()
+            if key in tried:
+                continue
+            tried.add(key)
+            reason = self._reject_reason(repo, blocklist) or self._readme_reason(repo)
+            if reason:
+                rejected[reason] += 1
+                continue
+            yield repo
 
     def _to_signal(self, repo: dict, topic: str) -> Signal:
         description = (repo.get("description") or "").strip()
@@ -230,9 +279,12 @@ class GitHubSource(SignalSource):
 
     # -- diagnostics ----------------------------------------------------------
 
-    def _search_args(self) -> dict:
+    def _search_args(self, created_within_days: Optional[int] = None) -> dict:
+        """Search filters for one creation window (default: the widest one)."""
         return dict(
-            created_within_days=self._created_within_days,
+            created_within_days=(
+                self._created_within_days if created_within_days is None else created_within_days
+            ),
             pushed_within_days=self._pushed_within_days,
             min_stars=self._min_stars,
             max_stars=self._max_stars,

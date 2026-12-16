@@ -7,6 +7,14 @@ from pydantic_settings import BaseSettings
 MIN_ADMIN_TOKEN_LENGTH = 24
 
 
+def parse_day_list(value: str) -> list[int]:
+    """Positive whole numbers of days from a comma-separated string (empty = none)."""
+    days = [int(item) for item in (part.strip() for part in value.split(",")) if item]
+    if any(day <= 0 for day in days):
+        raise ValueError(f"days must be positive, got {value!r}")
+    return days
+
+
 class Settings(BaseSettings):
     # Database
     database_url: Optional[str] = None
@@ -44,6 +52,17 @@ class Settings(BaseSettings):
         ):
             raise ValueError(
                 "SIGNALS_GITHUB_MIN_STARS must not be greater than SIGNALS_GITHUB_MAX_STARS"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def check_github_extra_windows(self) -> "Settings":
+        try:
+            parse_day_list(self.signals_github_extra_windows_days)
+        except ValueError:
+            raise ValueError(
+                "SIGNALS_GITHUB_EXTRA_WINDOWS_DAYS must be a comma-separated list of positive "
+                "numbers of days, e.g. 30,90 (empty = no extra window)"
             )
         return self
 
@@ -102,6 +121,12 @@ class Settings(BaseSettings):
     # days (0 turns a filter off; both 0 gives the all-time most-starred).
     signals_github_created_within_days: int = Field(365, ge=0)
     signals_github_pushed_within_days: int = Field(30, ge=0)
+    # Narrower creation windows searched besides CREATED_WITHIN_DAYS (days,
+    # comma-separated; empty = one search). A search returns the most-starred first,
+    # so one wide window only ever shows repositories near the star ceiling; the narrow
+    # ones bring the young, fast-growing ones. The windows share SIGNALS_PER_TOPIC.
+    # Each window costs one search per language.
+    signals_github_extra_windows_days: str = "30,90"
     # Star range of the GitHub source. It defines what counts as "famous":
     # repositories above the maximum are left out (0 = no upper bound).
     signals_github_min_stars: int = Field(50, ge=0)
