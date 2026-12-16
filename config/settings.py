@@ -56,6 +56,16 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def check_github_extra_windows_ceiling(self) -> "Settings":
+        ceiling = self.signals_github_extra_windows_max_stars
+        if ceiling and ceiling < self.signals_github_min_stars:
+            raise ValueError(
+                "SIGNALS_GITHUB_EXTRA_WINDOWS_MAX_STARS must be 0 (no upper bound) or at "
+                "least SIGNALS_GITHUB_MIN_STARS"
+            )
+        return self
+
+    @model_validator(mode="after")
     def check_github_extra_windows(self) -> "Settings":
         try:
             parse_day_list(self.signals_github_extra_windows_days)
@@ -131,6 +141,11 @@ class Settings(BaseSettings):
     # repositories above the maximum are left out (0 = no upper bound).
     signals_github_min_stars: int = Field(50, ge=0)
     signals_github_max_stars: int = Field(1000, ge=0)
+    # Ceiling of the extra (narrow) windows above, never lower than the one of the
+    # main window (0 = no upper bound). Young repositories that pass the main ceiling
+    # in weeks are the fastest risers. Above a few thousand stars in a month or two
+    # the results are famous already, or inflated.
+    signals_github_extra_windows_max_stars: int = Field(5000, ge=0)
     # Forks and archived repos are noise when hunting for new projects.
     signals_github_exclude_forks: bool = True
     signals_github_exclude_archived: bool = True
@@ -149,12 +164,14 @@ class Settings(BaseSettings):
     # (comma-separated, matched against repository names and topics).
     signals_github_exclude_junk: bool = True
     signals_github_junk_words: str = ""
+    # Leave out repositories of big companies and AI labs (the built-in list in
+    # collector/signals/big_orgs.py). BLOCKED_ORGS adds owner logins to it
+    # (comma-separated), and they are left out even with the built-in list off.
+    signals_github_exclude_big_orgs: bool = True
+    signals_github_blocked_orgs: str = ""
     signals_github_require_license: bool = True
     # Minimal README size in bytes (0 = don't check; each check is one API call).
     signals_github_min_readme_bytes: int = Field(500, ge=0)
-    # Repositories in the stored top-N by stars of the language (what the main
-    # collector shows as the front page) are blocklisted. 0 = no blocklist.
-    signals_github_blocklist_top_n: int = Field(100, ge=0)
     # GitHub issues source = pains: open issues carrying a feature-request label,
     # ordered by reactions. Labels are comma-separated and ORed.
     signals_github_issues_enabled: bool = True

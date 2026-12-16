@@ -1,15 +1,13 @@
 import time
-from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
 
 from collector.signals import junk
+from collector.signals.big_orgs import BIG_ORGS
 from collector.signals.sources import github as github_module
 from collector.signals.sources.github import GitHubSource
 from config.settings import Settings, parse_day_list
-from db.famous_repos import famous_full_names
-from db.models import Repository, RepositorySnapshot
 
 
 def _repo(name="cool-tool", owner="acme", stars=300, license="mit", topics=(), **extra):
@@ -35,7 +33,7 @@ def _source(items, readme_size=2000, **kwargs):
     client = MagicMock()
     client.search_repositories.return_value = {"items": items}
     client.get_readme_size.return_value = readme_size
-    defaults = dict(min_readme_bytes=500, blocklist_top_n=0, require_license=True, exclude_junk=True)
+    defaults = dict(min_readme_bytes=500, require_license=True, exclude_junk=True)
     defaults.update(kwargs)
     return GitHubSource(client=client, **defaults), client
 
@@ -177,94 +175,6 @@ def test_failing_readme_endpoint_keeps_repositories_and_stops_checking(caplog):
     assert any("README check failed" in r.getMessage() for r in caplog.records)
 
 
-# --- blocklist ----------------------------------------------------------------
-
-def test_famous_repositories_from_the_collector_are_blocklisted():
-    loader = MagicMock(return_value={"acme/famous"})
-    source, _ = _source(
-        [_repo("famous"), _repo("rising")], blocklist_top_n=100, blocklist_loader=loader,
-    )
-    signals = source.fetch_topic("python", 5)
-    assert [s.url.rsplit("/", 1)[-1] for s in signals] == ["rising"]
-    loader.assert_called_once_with("python", 100)
-
-
-def test_blocklist_is_loaded_once_per_topic():
-    loader = MagicMock(return_value=set())
-    source, _ = _source([_repo("x")], blocklist_top_n=100, blocklist_loader=loader)
-    source.fetch_topic("python", 5)
-    source.fetch_topic("python", 5)
-    source.fetch_topic("go", 5)
-    assert [c.args[0] for c in loader.call_args_list] == ["python", "go"]
-
-
-def test_blocklist_off_never_touches_the_database():
-    loader = MagicMock()
-    source, _ = _source([_repo("x")], blocklist_top_n=0, blocklist_loader=loader)
-    source.fetch_topic("python", 5)
-    loader.assert_not_called()
-
-
-def test_blocklist_matching_ignores_case():
-    source, _ = _source(
-        [_repo("Famous", owner="Acme")], blocklist_top_n=10,
-        blocklist_loader=lambda lang, n: {"acme/famous"},
-    )
-    assert source.fetch_topic("python", 5) == []
-
-
-def test_default_loader_survives_a_database_failure(monkeypatch, caplog):
-    import db.session
-
-    def boom():
-        raise RuntimeError("db down")
-
-    monkeypatch.setattr(db.session, "SessionLocal", boom)
-    with caplog.at_level("WARNING", logger="meridian.signals"):
-        assert github_module._load_famous("python", 100) == set()
-    assert any("blocklist" in r.getMessage() for r in caplog.records)
-
-
-def test_default_loader_survives_a_failing_query(monkeypatch, caplog):
-    import db.famous_repos
-    import db.session
-
-    session = MagicMock()
-    monkeypatch.setattr(db.session, "SessionLocal", lambda: session)
-    monkeypatch.setattr(
-        db.famous_repos, "famous_full_names",
-        MagicMock(side_effect=RuntimeError("relation does not exist")),
-    )
-    with caplog.at_level("WARNING", logger="meridian.signals"):
-        assert github_module._load_famous("python", 100) == set()
-    session.close.assert_called_once()
-
-
-def test_famous_full_names_is_the_stored_top_n_by_latest_stars(db_session):
-    def add(i, name, language, stars, day=date(2026, 11, 20)):
-        db_session.add(Repository(id=i, full_name=name, name=name.split("/")[1],
-                                  language=language, owner_login="x", html_url="u"))
-        db_session.add(RepositorySnapshot(id=i, repository_id=i, snapshot_date=day,
-                                          stars_count=stars))
-
-    add(1, "a/first", "Python", 500_000)
-    add(2, "b/Second", "python", 300_000)
-    add(3, "c/third", "Python", 200_000)
-    add(4, "d/other-language", "Rust", 900_000)
-    # Latest snapshot wins: this repo fell out of the top after an older high count.
-    add(5, "e/fell", "Python", 100)
-    db_session.add(RepositorySnapshot(id=50, repository_id=5, snapshot_date=date(2026, 11, 1),
-                                      stars_count=900_000))
-    db_session.commit()
-
-    assert famous_full_names(db_session, "Python", 2) == {"a/first", "b/second"}
-    assert famous_full_names(db_session, "python", 10) == {
-        "a/first", "b/second", "c/third", "e/fell"
-    }
-    assert famous_full_names(db_session, "python", 0) == set()
-    assert famous_full_names(db_session, "go", 10) == set()
-
-
 # --- diagnostics --------------------------------------------------------------
 
 def test_everything_filtered_out_warns_with_the_reasons(caplog):
@@ -287,7 +197,7 @@ def _windowed_source(pools, **kwargs):
     client.get_readme_size.return_value = 2000
     defaults = dict(
         created_within_days=365, extra_windows_days=(30, 90), min_readme_bytes=0,
-        blocklist_top_n=0, require_license=True, exclude_junk=True,
+        require_license=True, exclude_junk=True,
     )
     defaults.update(kwargs)
     return GitHubSource(client=client, **defaults), client
@@ -367,4 +277,67 @@ def test_extra_windows_setting_is_validated():
     for bad in ("30,abc", "0", "-30"):
         with pytest.raises(ValueError, match="SIGNALS_GITHUB_EXTRA_WINDOWS_DAYS"):
             Settings(signals_github_extra_windows_days=bad)
+
+
+# --- big organizations --------------------------------------------------------
+
+def test_repositories_of_big_organizations_are_left_out():
+    source, _ = _source([_repo("sdk", owner="Microsoft"), _repo("indie", owner="acme")])
+    assert _names(source.fetch_topic("go", 5)) == ["indie"]
+
+
+def test_blocked_orgs_add_to_the_built_in_list():
+    items = [_repo("a", owner="openai"), _repo("b", owner="SomeCorp"), _repo("c", owner="acme")]
+    source, _ = _source(items, blocked_orgs="somecorp")
+    assert _names(source.fetch_topic("go", 5)) == ["c"]
+
+
+def test_the_built_in_list_can_be_turned_off_and_extra_orgs_still_apply():
+    items = [_repo("a", owner="openai"), _repo("b", owner="SomeCorp")]
+    source, _ = _source(items, exclude_big_orgs=False, blocked_orgs=["SomeCorp"])
+    assert _names(source.fetch_topic("go", 5)) == ["a"]
+
+
+def test_the_owner_has_to_match_exactly():
+    source, _ = _source([_repo("x", owner="microsoft-fans"), _repo("google", owner="acme")])
+    assert _names(source.fetch_topic("go", 5)) == ["x", "google"]
+
+
+def test_built_in_organizations_are_lower_case_logins():
+    assert all(login == login.lower() and "/" not in login for login in BIG_ORGS)
+    assert {"microsoft", "google", "openai", "anthropics"} <= BIG_ORGS
+
+
+# --- ceiling of the narrow windows --------------------------------------------
+
+def _ceilings(client):
+    return {
+        c.kwargs["created_within_days"]: c.kwargs["max_stars"]
+        for c in client.search_repositories.call_args_list
+    }
+
+
+@pytest.mark.parametrize(
+    "main, narrow, expected",
+    [
+        (1000, 5000, {30: 5000, 90: 5000, 365: 1000}),
+        (1000, 500, {30: 1000, 90: 1000, 365: 1000}),  # never lower than the main one
+        (1000, 0, {30: 0, 90: 0, 365: 1000}),  # 0 = no upper bound
+        (0, 5000, {30: 0, 90: 0, 365: 0}),
+    ],
+)
+def test_only_the_narrow_windows_get_the_higher_ceiling(main, narrow, expected):
+    source, client = _windowed_source({}, max_stars=main, extra_windows_max_stars=narrow)
+    source.fetch_topic("go", 5)
+    assert _ceilings(client) == expected
+
+
+def test_ceiling_and_organization_defaults_and_validation():
+    settings = Settings()
+    assert settings.signals_github_extra_windows_max_stars == 5000
+    assert settings.signals_github_exclude_big_orgs is True
+    assert settings.signals_github_blocked_orgs == ""
+    assert Settings(signals_github_extra_windows_max_stars=0)
+    with pytest.raises(ValueError, match="EXTRA_WINDOWS_MAX_STARS"):
+        Settings(signals_github_extra_windows_max_stars=10)
 

@@ -4,6 +4,7 @@ from typing import Callable, Iterable, Iterator, Optional, Sequence
 
 from collector.github_client import GitHubClient, build_search_query, parse_repo_topics
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
+from collector.signals.big_orgs import BIG_ORGS
 from collector.signals.junk import junk_reason
 from collector.signals.themes import extract_themes
 from config.settings import parse_day_list, settings
@@ -14,23 +15,6 @@ README_CACHE_SECONDS = 7 * 86400
 # full_name -> (checked_at, readme size). Module level so it outlives the
 # per-cycle source instances: a README rarely changes and each check is a call.
 _readme_cache: dict[str, tuple[float, int]] = {}
-
-
-def _load_famous(language: str, top_n: int) -> set[str]:
-    """The stored top repositories of `language`; empty (with a warning) if the DB fails."""
-    from db.famous_repos import famous_full_names
-    from db.session import SessionLocal
-
-    db = None
-    try:
-        db = SessionLocal()
-        return famous_full_names(db, language, top_n)
-    except Exception as exc:
-        logger.warning("Could not load the famous-repositories blocklist for %s: %s", language, exc)
-        return set()
-    finally:
-        if db is not None:
-            db.close()
 
 
 class GitHubSource(SignalSource):
@@ -49,12 +33,15 @@ class GitHubSource(SignalSource):
     sits just under `max_stars` and the young repositories that grow fastest never
     show up. So `extra_windows_days` adds narrower creation windows: one search per
     window, and they take turns filling the limit (narrowest first, each
-    repository once).
+    repository once). Those windows have a higher ceiling,
+    `extra_windows_max_stars`: a young repository that passed `max_stars` in weeks
+    is the fastest riser there is, not an old favourite.
 
     The results are then cleaned: junk (awesome-lists, courses and tutorials,
     dotfiles, mirrors, templates) is dropped, a license and a minimal README
-    are required, and the repositories already on the stored top-N of the
-    language (the collector's "front page") are blocklisted.
+    are required, and the repositories of big companies and AI labs
+    (collector/signals/big_orgs.py, plus `blocked_orgs`) are left out: their
+    launches get stars because of who published them.
     """
 
     name = "github"
@@ -76,9 +63,10 @@ class GitHubSource(SignalSource):
         junk_words: Optional[Sequence[str]] = None,
         require_license: Optional[bool] = None,
         min_readme_bytes: Optional[int] = None,
-        blocklist_top_n: Optional[int] = None,
-        blocklist_loader: Optional[Callable[[str, int], set[str]]] = None,
         extra_windows_days: Optional[Sequence[int]] = None,
+        extra_windows_max_stars: Optional[int] = None,
+        exclude_big_orgs: Optional[bool] = None,
+        blocked_orgs: Optional[Sequence[str]] = None,
     ) -> None:
         self._client = client
         self._created_within_days = (
@@ -102,6 +90,21 @@ class GitHubSource(SignalSource):
         )
         self._min_stars = settings.signals_github_min_stars if min_stars is None else min_stars
         self._max_stars = settings.signals_github_max_stars if max_stars is None else max_stars
+        if extra_windows_max_stars is None:
+            extra_windows_max_stars = settings.signals_github_extra_windows_max_stars
+        # The narrow windows only ever raise the ceiling (0 = no upper bound).
+        self._narrow_max_stars = (
+            max(self._max_stars, extra_windows_max_stars)
+            if self._max_stars and extra_windows_max_stars
+            else 0
+        )
+        if exclude_big_orgs is None:
+            exclude_big_orgs = settings.signals_github_exclude_big_orgs
+        self._blocked_orgs = frozenset(
+            parse_repo_topics(
+                settings.signals_github_blocked_orgs if blocked_orgs is None else blocked_orgs
+            )
+        ) | (BIG_ORGS if exclude_big_orgs else frozenset())
         self._exclude_forks = (
             settings.signals_github_exclude_forks if exclude_forks is None else exclude_forks
         )
@@ -132,13 +135,6 @@ class GitHubSource(SignalSource):
             if min_readme_bytes is None
             else min_readme_bytes
         )
-        self._blocklist_top_n = (
-            settings.signals_github_blocklist_top_n
-            if blocklist_top_n is None
-            else blocklist_top_n
-        )
-        self._blocklist_loader = blocklist_loader or _load_famous
-        self._blocklists: dict[str, set[str]] = {}
         self._readme_checks_broken = False
 
     # -- fetching -------------------------------------------------------------
@@ -159,11 +155,10 @@ class GitHubSource(SignalSource):
             self._warn_empty(topic)
             return []
 
-        blocklist = self._blocklist(topic)
         rejected: Counter = Counter()
         tried: set[str] = set()
         queues = {
-            days: self._accepted(items, blocklist, tried, rejected)
+            days: self._accepted(items, tried, rejected)
             for days, items in results.items()
         }
         taken: Counter = Counter()
@@ -188,13 +183,13 @@ class GitHubSource(SignalSource):
         if not signals:
             logger.warning(
                 "GitHub search for %s found %d repositories but every one was filtered out "
-                "(%s); loosen the junk/license/README/blocklist settings or the search filters",
+                "(%s); loosen the junk/organization/license/README settings or the search filters",
                 topic, len(found), dict(rejected),
             )
         return signals
 
     def _accepted(
-        self, repos: Iterable[dict], blocklist: set[str], tried: set[str], rejected: Counter
+        self, repos: Iterable[dict], tried: set[str], rejected: Counter
     ) -> Iterator[dict]:
         """The repositories of one window that pass the filters and no window has tried.
 
@@ -206,7 +201,7 @@ class GitHubSource(SignalSource):
             if key in tried:
                 continue
             tried.add(key)
-            reason = self._reject_reason(repo, blocklist) or self._readme_reason(repo)
+            reason = self._reject_reason(repo) or self._readme_reason(repo)
             if reason:
                 rejected[reason] += 1
                 continue
@@ -236,17 +231,11 @@ class GitHubSource(SignalSource):
 
     # -- filters --------------------------------------------------------------
 
-    def _blocklist(self, topic: str) -> set[str]:
-        if self._blocklist_top_n <= 0:
-            return set()
-        if topic not in self._blocklists:
-            self._blocklists[topic] = self._blocklist_loader(topic, self._blocklist_top_n)
-        return self._blocklists[topic]
-
-    def _reject_reason(self, repo: dict, blocklist: set[str]) -> Optional[str]:
+    def _reject_reason(self, repo: dict) -> Optional[str]:
         """Cheap checks on the search item itself (no extra API call)."""
-        if (repo.get("full_name") or "").lower() in blocklist:
-            return "famous (top of the collector)"
+        owner = (repo.get("full_name") or "").partition("/")[0].lower()
+        if owner in self._blocked_orgs:
+            return "blocked organization"
         if self._exclude_junk:
             reason = junk_reason(repo, self._junk_words)
             if reason:
@@ -281,13 +270,14 @@ class GitHubSource(SignalSource):
 
     def _search_args(self, created_within_days: Optional[int] = None) -> dict:
         """Search filters for one creation window (default: the widest one)."""
+        if created_within_days is None:
+            created_within_days = self._created_within_days
+        narrow = created_within_days != self._created_within_days
         return dict(
-            created_within_days=(
-                self._created_within_days if created_within_days is None else created_within_days
-            ),
+            created_within_days=created_within_days,
             pushed_within_days=self._pushed_within_days,
             min_stars=self._min_stars,
-            max_stars=self._max_stars,
+            max_stars=self._narrow_max_stars if narrow else self._max_stars,
             exclude_forks=self._exclude_forks,
             exclude_archived=self._exclude_archived,
             repo_topics=self._repo_topics,

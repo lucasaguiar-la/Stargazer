@@ -43,7 +43,7 @@ def test_search_sends_the_qualifier():
 def test_source_passes_its_mode_to_the_search():
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
-    source = GitHubSource(client=client, help_wanted="both", blocklist_loader=lambda t, n: set())
+    source = GitHubSource(client=client, help_wanted="both")
     source.fetch_topic("python", 5)
     assert client.search_repositories.call_args.kwargs["help_wanted"] == "both"
 
@@ -54,14 +54,14 @@ def test_source_defaults_to_the_setting(monkeypatch):
     monkeypatch.setattr(settings, "signals_github_help_wanted", "good-first-issue")
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
-    GitHubSource(client=client, blocklist_loader=lambda t, n: set()).fetch_topic("go", 5)
+    GitHubSource(client=client).fetch_topic("go", 5)
     assert client.search_repositories.call_args.kwargs["help_wanted"] == "good-first-issue"
 
 
 def test_empty_search_explains_the_exact_label_names(caplog):
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
-    source = GitHubSource(client=client, help_wanted="help-wanted", blocklist_loader=lambda t, n: set())
+    source = GitHubSource(client=client, help_wanted="help-wanted")
     with caplog.at_level("WARNING", logger="meridian.signals"):
         source.fetch_topic("go", 5)
     assert "help-wanted-issues:>0" in caplog.text and "exactly" in caplog.text

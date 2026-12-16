@@ -48,7 +48,7 @@ def test_github_source_maps_repositories_to_trend_signals():
     source = GitHubSource(
         client=client, created_within_days=365, pushed_within_days=30,
         min_stars=50, max_stars=1000, exclude_forks=True, exclude_archived=True,
-        repo_topics=["cli"], exclude_junk=True, min_readme_bytes=0, blocklist_top_n=0,
+        repo_topics=["cli"], exclude_junk=True, min_readme_bytes=0,
         extra_windows_days=(),
     )
     [signal] = source.fetch_topic("python", 5)
@@ -373,7 +373,7 @@ def test_non_empty_github_search_does_not_warn(caplog):
         }]
     }
     source = GitHubSource(
-        client=client, repo_topics=["cli"], min_readme_bytes=0, blocklist_top_n=0
+        client=client, repo_topics=["cli"], min_readme_bytes=0
     )
     with caplog.at_level("WARNING", logger="meridian.signals"):
         assert len(source.fetch_topic("python", 5)) == 1

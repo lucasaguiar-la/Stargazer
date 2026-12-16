@@ -190,8 +190,6 @@ def test_cleaning_defaults():
     assert settings.signals_github_exclude_junk is True
     assert settings.signals_github_require_license is True
     assert settings.signals_github_min_readme_bytes == 500
-    assert settings.signals_github_blocklist_top_n == 100
     assert settings.signals_github_junk_words == ""
-    for field in ("signals_github_min_readme_bytes", "signals_github_blocklist_top_n"):
-        with pytest.raises(ValidationError):
-            Settings(**{field: -1})
+    with pytest.raises(ValidationError):
+        Settings(signals_github_min_readme_bytes=-1)
