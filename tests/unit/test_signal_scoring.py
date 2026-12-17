@@ -247,7 +247,9 @@ def test_github_signals_without_two_snapshots_wait_for_history(db_session):
     _seed(db_session, "github", "python", 1, [5, 4, 3, 2, 1], today, published)  # one snapshot each
     _seed(db_session, "stackoverflow", "python", 100, [30, 20, 10, 9, 8], today, published)
     out = trending_topics(window_days=7, limit=20, trending_only=False, signal_type=None, language=None, category=None, db=db_session)
-    assert [a.model_dump() for a in out.awaiting_history] == [{"source": "github", "signals": 5}]
+    assert [a.model_dump() for a in out.awaiting_history] == [
+        {"source": "github", "signals": 5, "estimated": 0}
+    ]
     assert out.sources_scored == ["stackoverflow"]  # github has no speed yet
 
 
@@ -294,14 +296,17 @@ def test_github_is_ranked_from_the_first_collection_by_its_estimate(db_session):
     _seed(db_session, "stackoverflow", "python", 100, [30, 20, 10, 9, 8], today, now)
 
     out = trending_topics(window_days=7, limit=20, trending_only=False, signal_type=None, language=None, category=None, db=db_session)
-    assert out.sources_scored == ["github", "stackoverflow"] and out.awaiting_history == []
+    assert out.sources_scored == ["github", "stackoverflow"]
+    assert [a.model_dump() for a in out.awaiting_history] == [
+        {"source": "github", "signals": 0, "estimated": 5}
+    ]
     github = next(s for s in out.data[0].sources if s.source == "github")
     assert github.basis == "velocity" and github.top_signal.velocity_estimated is True
     assert github.top_signal.velocity_per_day == 50.0  # 500 stars / 10 days
     assert out.data[0].trending is True
 
     rising = rising_signals(topic=None, window_days=7, limit=20, db=db_session)
-    assert rising.awaiting_history == 0
+    assert rising.awaiting_history == 0 and (rising.measured, rising.estimated) == (0, 5)
     first = rising.data[0]
     assert first.basis == "estimated" and first.velocity_per_day == 50.0
     assert first.age_days == 10 and first.change is None and first.days_observed == 0
@@ -325,7 +330,11 @@ def test_rising_mixes_estimates_with_measured_speeds(db_session):
         ("python", "measured", 1.0),
     ]
     assert out.data[1].change == 5 and out.data[1].age_days is None
-    assert out.awaiting_history == 1
+    assert out.awaiting_history == 1 and (out.measured, out.estimated) == (1, 1)
+
+    # The counts cover the whole ranking, not only the page asked for.
+    page = rising_signals(topic=None, window_days=14, limit=1, db=db_session)
+    assert len(page.data) == 1 and (page.measured, page.estimated) == (1, 1)
 
 
 # --- pipeline ---------------------------------------------------------------

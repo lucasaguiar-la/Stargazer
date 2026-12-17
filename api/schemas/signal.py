@@ -139,8 +139,11 @@ class TrendingSkippedSourceOut(BaseModel):
 
 
 class TrendingAwaitingOut(BaseModel):
+    """A source whose growth speeds are still waiting for snapshot history."""
+
     source: str
-    signals: int  # signals with no growth speed: one snapshot and no creation date
+    signals: int  # no speed at all (one snapshot and no creation date): left out
+    estimated: int = 0  # ranked on an estimate until the speed can be measured
 
 
 class RisingSignalOut(BaseModel):
@@ -165,6 +168,9 @@ class RisingOut(BaseModel):
     window_days: int
     generated_at: datetime
     awaiting_history: int  # signals with no speed at all, not even an estimate
+    # How the ranked signals got their speed, counting all of them, not only `data`.
+    measured: int
+    estimated: int  # still awaiting history
     data: list[RisingSignalOut]
 
 

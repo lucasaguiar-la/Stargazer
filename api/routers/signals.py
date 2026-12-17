@@ -20,6 +20,7 @@ from api.schemas.signal import (
     SignalListOut,
     SignalOut,
     SignalSourceOut,
+    TrendingAwaitingOut,
     TrendingCategoryOut,
     TrendingNoThemesOut,
     TrendingOut,
@@ -250,8 +251,9 @@ def trending_topics(
     only the signals found under that language, so the ranking and the
     percentiles are those of the language. For GitHub the percentile ranks stars
     gained per day (not total stars): measured on our snapshots once a repository
-    has two, and until then estimated from its age (`velocity_estimated`). Only a
-    repository with neither is left out and counted in `awaiting_history`.
+    has two, and until then estimated from its age (`velocity_estimated`).
+    `awaiting_history` says, per source, how many are on an estimate and how many
+    have neither and were left out.
     Sources whose signals have no themes (Reddit) don't take part, and
     `sources_without_themes` says which ones were left out and why. Hacker News
     stories get theirs from their titles.
@@ -350,6 +352,10 @@ def trending_topics(
             kept = points.get(key)
             if kept is None or (not point.estimated, point.value) > (not kept.estimated, kept.value):
                 points[key] = point
+    estimated_signals: dict[str, set[int]] = {}
+    for point in points.values():
+        if point.estimated:
+            estimated_signals.setdefault(point.source, set()).add(point.signal_id)
     result = score_topics(
         points.values(),
         now,
@@ -393,7 +399,12 @@ def trending_topics(
         sources_scored=result["sources_scored"],
         sources_skipped=result["sources_skipped"],
         awaiting_history=[
-            {"source": name, "signals": count} for name, count in sorted(awaiting.items())
+            TrendingAwaitingOut(
+                source=name,
+                signals=awaiting[name],
+                estimated=len(estimated_signals.get(name, ())),
+            )
+            for name in sorted(set(awaiting) | set(estimated_signals))
         ],
         data=topics[:limit],
     )
@@ -413,7 +424,8 @@ def rising_signals(
     inside the window (`basis: measured`). A repository without two snapshots on
     different days is ranked by an estimate, its stars / days since it was
     created (`basis: estimated`). Only those with neither are left out and
-    counted in `awaiting_history`.
+    counted in `awaiting_history`. `measured` and `estimated` count the ranked
+    ones by basis, beyond the `limit`.
     """
     now = datetime.now(timezone.utc)
     since = now.date() - timedelta(days=window_days - 1)
@@ -452,10 +464,13 @@ def rising_signals(
             )
         )
     ranked.sort(key=lambda r: (-r.velocity_per_day, -r.metric, r.url))
+    estimated = sum(1 for r in ranked if r.basis == ESTIMATED)
     return RisingOut(
         window_days=window_days,
         generated_at=now,
         awaiting_history=awaiting,
+        measured=len(ranked) - estimated,
+        estimated=estimated,
         data=ranked[:limit],
     )
 

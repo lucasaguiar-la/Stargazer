@@ -28,10 +28,17 @@ const PAIN_SORT_OPTIONS = [
 
 const PAGE_SIZE = 30
 
+const AWAITING_HINT =
+  'Velocidade estimada: estrelas ÷ dias desde a criação. A medida nos nossos snapshots substitui quando houver histórico suficiente.'
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 function fmtNumber(n) {
   return n == null ? '—' : n.toLocaleString('pt-BR')
+}
+
+function plural(n, one, many) {
+  return `${fmtNumber(n)} ${n === 1 ? one : many}`
 }
 
 function fmtScore(score) {
@@ -127,6 +134,18 @@ function ErrorState({ onRetry }) {
         </button>
       </div>
     </div>
+  )
+}
+
+// State of a signal whose growth speed can't be measured on our snapshots yet.
+function AwaitingBadge() {
+  return (
+    <span
+      className="px-1.5 py-0.5 rounded text-xs text-soft bg-raised border border-dashed border-edge whitespace-nowrap"
+      title={AWAITING_HINT}
+    >
+      aguardando histórico
+    </span>
   )
 }
 
@@ -228,8 +247,11 @@ function TopicCard({ topic, rank }) {
                 </ExternalTitle>
                 <span className="text-soft">
                   {s.basis === 'velocity' && s.top_signal.velocity_per_day != null
-                    ? `${s.top_signal.velocity_estimated ? '≈ ' : ''}${fmtVelocity(s.top_signal.velocity_per_day)} ${s.top_signal.metric_label}/dia${s.top_signal.velocity_estimated ? ' (estimativa)' : ''}`
+                    ? `${s.top_signal.velocity_estimated ? '≈ ' : ''}${fmtVelocity(s.top_signal.velocity_per_day)} ${s.top_signal.metric_label}/dia`
                     : `${fmtNumber(s.top_signal.metric)} ${s.top_signal.metric_label}`}
+                  {s.top_signal.velocity_estimated && (
+                    <span title={AWAITING_HINT}> (aguardando histórico)</span>
+                  )}
                   {' · '}p{Math.round(s.top_signal.percentile)}
                   {' · '}
                   {s.signal_count} {s.signal_count === 1 ? 'sinal' : 'sinais'}
@@ -352,8 +374,11 @@ function TrendingTab({ languages }) {
           ))}
           {awaiting.map((a) => (
             <p key={a.source}>
-              <span className="font-mono">{a.source}</span>: {fmtNumber(a.signals)} sinais aguardando
-              histórico para medir velocidade
+              <span className="font-mono">{a.source}</span>: aguardando histórico
+              {a.estimated > 0 &&
+                ` · ${plural(a.estimated, 'sinal', 'sinais')} com velocidade estimada`}
+              {a.signals > 0 &&
+                ` · ${plural(a.signals, 'sinal', 'sinais')} sem velocidade, fora do ranking`}
             </p>
           ))}
         </div>
@@ -397,12 +422,7 @@ function RisingRow({ item, rank }) {
             {fmtVelocity(item.velocity_per_day)}/dia
           </span>
           {estimated ? (
-            <span
-              className="text-xs text-soft"
-              title="Média desde a criação (estrelas ÷ dias). A medida nos nossos snapshots substitui quando houver dois dias de histórico."
-            >
-              estimativa
-            </span>
+            <AwaitingBadge />
           ) : (
             <span className="text-xs font-mono text-soft tabular">
               {item.change >= 0 ? '+' : ''}
@@ -411,6 +431,28 @@ function RisingRow({ item, rank }) {
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+// How much of the ranking is still waiting for history; nothing once all is measured.
+function HistoryNotice({ measured, estimated, awaiting }) {
+  if (!estimated && !awaiting) return null
+  const ranked = measured + estimated
+  return (
+    <div className="bg-card border border-dashed border-edge rounded-lg px-4 py-3 text-xs text-soft space-y-1">
+      <p className="text-paper font-medium">Aguardando histórico</p>
+      {estimated > 0 && (
+        <p>
+          {measured === 0
+            ? `Nenhuma velocidade foi medida ainda: ${plural(estimated, 'repositório está ordenado', 'repositórios estão ordenados')} pela estimativa (estrelas ÷ dias desde a criação).`
+            : `${fmtNumber(estimated)} de ${fmtNumber(ranked)} repositórios ainda ${estimated === 1 ? 'está' : 'estão'} com velocidade estimada.`}{' '}
+          A medida aparece quando forem vistos em coletas de dias diferentes.
+        </p>
+      )}
+      {awaiting > 0 && (
+        <p>{plural(awaiting, 'repositório sem velocidade', 'repositórios sem velocidade')}, fora da lista por enquanto.</p>
+      )}
     </div>
   )
 }
@@ -427,21 +469,28 @@ function RisingTab({ languages }) {
 
   return (
     <div className="space-y-4">
-      <Toolbar
-        note={
-          data?.awaiting_history
-            ? `${fmtNumber(data.awaiting_history)} repositórios ainda sem histórico suficiente`
-            : null
-        }
-      >
+      <Toolbar>
         <Segmented options={WINDOW_OPTIONS} value={windowDays} onChange={setWindowDays} />
         <LanguageSelect languages={languages} value={topic} onChange={setTopic} />
       </Toolbar>
+
+      {!loading && !error && items.length > 0 && (
+        <HistoryNotice
+          measured={data?.measured ?? 0}
+          estimated={data?.estimated ?? 0}
+          awaiting={data?.awaiting_history ?? 0}
+        />
+      )}
 
       {loading ? (
         <Loading />
       ) : error ? (
         <ErrorState onRetry={retry} />
+      ) : items.length === 0 && data?.awaiting_history ? (
+        <EmptyState
+          message="Aguardando histórico."
+          hint={`${plural(data.awaiting_history, 'repositório coletado ainda não tem', 'repositórios coletados ainda não têm')} velocidade. Ela aparece depois de coletas em dias diferentes.`}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           message="Nenhum repositório com velocidade para mostrar."
