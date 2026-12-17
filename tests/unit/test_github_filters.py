@@ -169,7 +169,7 @@ def test_readme_check_can_be_turned_off():
 def test_failing_readme_endpoint_keeps_repositories_and_stops_checking(caplog):
     source, client = _source([_repo("a"), _repo("b"), _repo("c")])
     client.get_readme_size.side_effect = RuntimeError("rate limited")
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert len(source.fetch_topic("go", 5)) == 3
     assert client.get_readme_size.call_count == 1  # not hammered
     assert any("README check failed" in r.getMessage() for r in caplog.records)
@@ -179,7 +179,7 @@ def test_failing_readme_endpoint_keeps_repositories_and_stops_checking(caplog):
 
 def test_everything_filtered_out_warns_with_the_reasons(caplog):
     source, _ = _source([_repo("awesome-x"), _repo("nolic", license=None)])
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert source.fetch_topic("go", 5) == []
     message = caplog.records[-1].getMessage()
     assert "found 2 repositories" in message and "every one was filtered out" in message
@@ -265,7 +265,7 @@ def test_only_windows_narrower_than_the_main_one_are_searched(widest, extra, sea
 
 def test_an_empty_narrow_window_is_not_a_warning(caplog):
     source, _ = _windowed_source({365: ["old-a"]})
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert _names(source.fetch_topic("swift", 5)) == ["old-a"]
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
 

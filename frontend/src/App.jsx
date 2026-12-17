@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Navbar from './components/Navbar'
+import Footer from './components/Footer'
 import Home from './pages/Home'
 import Ranking from './pages/Ranking'
 import Trending from './pages/Trending'
@@ -10,9 +11,9 @@ import Signals from './pages/Signals'
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-canvas text-paper">
+    <div className="min-h-screen flex flex-col bg-canvas text-luar">
       <Navbar />
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-8">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ranking/:language" element={<Ranking />} />
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/search" element={<Search />} />
         </Routes>
       </main>
+      <Footer />
     </div>
   )
 }

@@ -5,7 +5,7 @@ import requests
 
 from config.settings import settings
 
-logger = logging.getLogger("meridian.collector")
+logger = logging.getLogger("stargazer.collector")
 
 ADZUNA_API_BASE = "https://api.adzuna.com/v1/api/jobs"
 REMOTEOK_API_URL = "https://remoteok.com/api"
@@ -82,7 +82,7 @@ class RemoteOKClient:
         self._session = requests.Session()
         # RemoteOK's usage terms ask API consumers to identify themselves.
         self._session.headers.update(
-            {"User-Agent": "Meridian (https://github.com/lucasaguiar-la/Meridian)"}
+            {"User-Agent": "Stargazer (https://github.com/lucasaguiar-la/Meridian)"}
         )
 
     def fetch_listings(self) -> list[dict]:

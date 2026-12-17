@@ -8,6 +8,8 @@ import {
 import RepoCard from '../components/RepoCard'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
+import PageHeader from '../components/PageHeader'
+import Segmented from '../components/Segmented'
 
 const TYPE_OPTIONS = [
   { value: 'weekly', label: 'Semanal' },
@@ -57,48 +59,22 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
-        <div>
-          <h1 className="text-lg font-semibold text-paper">Relatórios</h1>
-          <p className="text-xs text-soft mt-0.5">
-            Resumo periódico dos repositórios monitorados
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2 sm:ml-auto">
-          {/* Type selector */}
-          <div className="flex gap-0.5 bg-raised border border-edge rounded-lg p-0.5">
-            {TYPE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => setReportType(opt.value)}
-                className={`px-3 py-1 text-xs rounded transition-all ${
-                  reportType === opt.value
-                    ? 'bg-lava text-white'
-                    : 'text-soft hover:text-paper'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Language filter */}
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="bg-card border border-edge rounded-lg px-3 py-1 text-sm text-paper focus:border-lava focus:outline-none transition-colors"
-          >
-            <option value="">Todas linguagens</option>
-            {languages.map((l) => (
-              <option key={l.language} value={l.language}>
-                {l.language}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <PageHeader title="Relatórios" hint="Resumo periódico dos repositórios monitorados">
+        <Segmented options={TYPE_OPTIONS} value={reportType} onChange={setReportType} label="Tipo" />
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          className="field"
+          aria-label="Linguagem"
+        >
+          <option value="">Todas linguagens</option>
+          {languages.map((l) => (
+            <option key={l.language} value={l.language}>
+              {l.language}
+            </option>
+          ))}
+        </select>
+      </PageHeader>
 
       {/* Content */}
       {loading ? (
@@ -115,7 +91,7 @@ export default function Reports() {
             <button
               onClick={handleGenerate}
               disabled={generating}
-              className="px-4 py-2 bg-lava text-white text-sm rounded-lg font-medium hover:bg-lava-hover transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="btn-primary"
             >
               {generating && <Spinner size="sm" />}
               Gerar relatório agora
@@ -135,7 +111,7 @@ export default function Reports() {
             const repos = content[section.key] ?? []
             return (
               <div key={section.key} className="space-y-3">
-                <h2 className="text-sm font-semibold text-paper">
+                <h2 className="font-display font-bold text-xl text-luar">
                   {section.title}
                 </h2>
                 {repos.length === 0 ? (

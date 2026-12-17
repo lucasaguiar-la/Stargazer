@@ -13,7 +13,7 @@ from sqlalchemy import update
 from db.models import CollectorRun
 from db.session import SessionLocal
 
-logger = logging.getLogger("meridian.collector")
+logger = logging.getLogger("stargazer.collector")
 
 MAX_ERROR_LENGTH = 2000
 

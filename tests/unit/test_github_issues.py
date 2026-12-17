@@ -114,7 +114,7 @@ def test_a_plain_403_is_not_a_rate_limit():
 
 def test_low_quota_is_judged_against_the_limit(caplog):
     client = GitHubClient(token="x")
-    with caplog.at_level("INFO", logger="meridian.collector"):
+    with caplog.at_level("INFO", logger="stargazer.collector"):
         client._check_rate_limit(_http(200, {"X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "20"}))
         assert "low" not in caplog.text
         client._check_rate_limit(_http(200, {"X-RateLimit-Limit": "30", "X-RateLimit-Remaining": "3"}))
@@ -175,7 +175,7 @@ def test_one_repository_cannot_take_over_the_list():
 
 def test_empty_search_warns_with_the_query(caplog):
     source, _ = _source([], labels=["enhancement"])
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert source.fetch_topic("go", 5) == []
     assert "label:enhancement" in caplog.text
 

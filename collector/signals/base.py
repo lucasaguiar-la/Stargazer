@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import ClassVar, Optional, Sequence
 
-logger = logging.getLogger("meridian.signals")
+logger = logging.getLogger("stargazer.signals")
 
 # Sent to APIs that ask clients to identify themselves.
-USER_AGENT = "Meridian (https://github.com/lucasaguiar-la/Meridian)"
+USER_AGENT = "Stargazer (https://github.com/lucasaguiar-la/Meridian)"
 
 
 class SourceError(Exception):

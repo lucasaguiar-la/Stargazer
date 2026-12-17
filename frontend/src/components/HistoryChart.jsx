@@ -20,7 +20,7 @@ function formatK(n) {
 function CustomTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null
   return (
-    <div className="bg-raised border border-edge rounded px-3 py-2 text-xs shadow-lg">
+    <div className="bg-raised border border-edge rounded-button px-3 py-2 text-xs">
       <p className="text-soft mb-1">{formatDate(label)}</p>
       {payload.map((p) => (
         <p key={p.dataKey} style={{ color: p.color }}>
@@ -39,18 +39,18 @@ export default function HistoryChart({ data }) {
   return (
     <ResponsiveContainer width="100%" height={220}>
       <LineChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#2E3440" vertical={false} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#2B3245" vertical={false} />
         <XAxis
           dataKey="snapshot_date"
           tickFormatter={formatDate}
-          tick={{ fill: '#8A8578', fontSize: 11 }}
+          tick={{ fill: '#A39E90', fontSize: 11 }}
           axisLine={false}
           tickLine={false}
           interval="preserveStartEnd"
         />
         <YAxis
           tickFormatter={formatK}
-          tick={{ fill: '#8A8578', fontSize: 11 }}
+          tick={{ fill: '#A39E90', fontSize: 11 }}
           axisLine={false}
           tickLine={false}
           width={44}
@@ -60,10 +60,10 @@ export default function HistoryChart({ data }) {
           type="monotone"
           dataKey="stars_count"
           name="Estrelas"
-          stroke="#ff4500"
+          stroke="#FF4500"
           strokeWidth={2}
           dot={false}
-          activeDot={{ r: 4, fill: '#ff4500', strokeWidth: 0 }}
+          activeDot={{ r: 4, fill: '#FF4500', strokeWidth: 0 }}
         />
       </LineChart>
     </ResponsiveContainer>

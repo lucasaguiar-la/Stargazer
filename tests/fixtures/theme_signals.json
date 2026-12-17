@@ -1,5 +1,5 @@
 {
-  "description": "Real signals collected by Meridian, with the themes a person expects for each. Regression set for theme extraction; the Phase 3 LLM labelling is evaluated against it and refines these labels instead of starting from nothing.",
+  "description": "Real signals collected by Stargazer, with the themes a person expects for each. Regression set for theme extraction; the Phase 3 LLM labelling is evaluated against it and refines these labels instead of starting from nothing.",
   "how_to_label": "expected_themes is written from the title and the tags, not from the code's output. Languages are not themes; generic tags (webdev, beginners...) are not themes; synonyms are one canonical theme (see collector/signals/themes.py). For Hacker News only themes in `vocabulary` can be found.",
   "vocabulary": [
     "agent-orchestration",

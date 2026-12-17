@@ -15,7 +15,7 @@ from collector.signals.pipeline import run_full_signal_collection
 from collector.wait_for_db import wait_for_migrations
 from config.settings import settings
 
-logger = logging.getLogger("meridian.scheduler")
+logger = logging.getLogger("stargazer.scheduler")
 
 # The repository collection and the signals collection share the GitHub token.
 # APScheduler runs jobs in parallel threads and both fire on the same schedule,
@@ -144,5 +144,5 @@ def start():
 
 if __name__ == "__main__":
     from config.logger import setup_logging
-    setup_logging("meridian.scheduler")
+    setup_logging("stargazer.scheduler")
     start()

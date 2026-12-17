@@ -14,7 +14,7 @@ API_URL = "https://api.stackexchange.com/2.3/questions"
 # Quota: 300 requests/day without a key, 10,000 with the free one.
 LOW_QUOTA = 30
 
-logger = logging.getLogger("meridian.signals")
+logger = logging.getLogger("stargazer.signals")
 
 
 class StackOverflowSource(SignalSource):

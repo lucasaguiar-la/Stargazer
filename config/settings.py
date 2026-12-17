@@ -221,7 +221,7 @@ class Settings(BaseSettings):
     stackexchange_key: str = ""  # optional, raises the Stack Exchange API quota
     reddit_client_id: str = ""
     reddit_client_secret: str = ""
-    reddit_user_agent: str = "meridian/1.0"
+    reddit_user_agent: str = "stargazer/1.0"
     # Comma-separated (plain str for the same reason as `languages`).
     reddit_subreddits: str = "programming,learnprogramming,ExperiencedDevs"
 

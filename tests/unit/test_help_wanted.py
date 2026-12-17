@@ -62,7 +62,7 @@ def test_empty_search_explains_the_exact_label_names(caplog):
     client = MagicMock()
     client.search_repositories.return_value = {"items": []}
     source = GitHubSource(client=client, help_wanted="help-wanted")
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         source.fetch_topic("go", 5)
     assert "help-wanted-issues:>0" in caplog.text and "exactly" in caplog.text
 

@@ -1,6 +1,6 @@
 """Regression set: real signals and the themes a person expects for each.
 
-`tests/fixtures/theme_signals.json` holds signals collected by Meridian (GitHub,
+`tests/fixtures/theme_signals.json` holds signals collected by Stargazer (GitHub,
 dev.to, Stack Overflow, Hacker News) with `expected_themes` written by hand from
 the title and the tags. The same file is the evaluation set of the Phase 3 LLM
 labelling, which refines these themes instead of starting from nothing.

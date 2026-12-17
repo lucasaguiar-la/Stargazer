@@ -9,6 +9,8 @@ import {
 import LanguageBadge from '../components/LanguageBadge'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
+import PageHeader from '../components/PageHeader'
+import Segmented from '../components/Segmented'
 
 const TABS = [
   { value: 'trending', label: 'Trending', hint: 'Temas corroborados por várias fontes' },
@@ -69,30 +71,13 @@ function timeAgo(isoString) {
 
 // ── shared controls ──────────────────────────────────────────────────────────
 
-function Segmented({ options, value, onChange }) {
-  return (
-    <div className="flex gap-0.5 bg-raised border border-edge rounded-lg p-0.5">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          onClick={() => onChange(opt.value)}
-          className={`px-3 py-1 text-xs rounded transition-all ${
-            value === opt.value ? 'bg-lava text-white' : 'text-soft hover:text-paper'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function LanguageSelect({ languages, value, onChange }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="bg-card border border-edge rounded-lg px-3 py-1 text-sm text-paper focus:border-lava focus:outline-none transition-colors"
+      className="field"
+      aria-label="Linguagem"
     >
       <option value="">Todas linguagens</option>
       {languages.map((l) => (
@@ -128,7 +113,7 @@ function ErrorState({ onRetry }) {
       <div className="flex justify-center">
         <button
           onClick={onRetry}
-          className="px-4 py-2 border border-edge text-sm text-paper rounded-lg hover:border-lava/40 transition-colors"
+          className="btn-secondary"
         >
           Tentar de novo
         </button>
@@ -141,7 +126,7 @@ function ErrorState({ onRetry }) {
 function AwaitingBadge() {
   return (
     <span
-      className="px-1.5 py-0.5 rounded text-xs text-soft bg-raised border border-dashed border-edge whitespace-nowrap"
+      className="px-2 py-0.5 rounded-full text-xs text-soft border border-dashed border-poeira whitespace-nowrap"
       title={AWAITING_HINT}
     >
       aguardando histórico
@@ -155,7 +140,7 @@ function ExternalTitle({ href, children, className = '' }) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`text-paper hover:text-lava transition-colors ${className}`}
+      className={`text-luar hover:underline underline-offset-4 ${className}`}
     >
       {children}
     </a>
@@ -184,11 +169,11 @@ function useFetch(fetcher, deps) {
 
 // ── Trending ─────────────────────────────────────────────────────────────────
 
-function ScoreBar({ value }) {
+function ScoreBar({ value, leader }) {
   const pct = Math.max(0, Math.min(100, (value ?? 0) * 100))
   return (
     <div className="h-1 w-full bg-raised rounded-full overflow-hidden">
-      <div className="h-full bg-lava rounded-full" style={{ width: `${pct}%` }} />
+      <div className={`h-full rounded-full ${leader ? 'bg-luar' : 'bg-poeira'}`} style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -196,15 +181,15 @@ function ScoreBar({ value }) {
 function TopicCard({ topic, rank }) {
   const sources = [...topic.sources].sort((a, b) => b.score - a.score)
   return (
-    <div className="bg-card border border-edge rounded-lg p-4 space-y-3">
+    <div className="card p-4 sm:p-5 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <span className="text-lava font-mono text-xs shrink-0">#{rank}</span>
-          <span className="px-2 py-0.5 rounded text-xs font-medium bg-raised text-paper border border-edge">
+          <span className="text-soft font-mono text-xs tabular shrink-0">{String(rank).padStart(2, '0')}</span>
+          <span className="px-2.5 py-0.5 rounded-full font-mono text-xs bg-raised text-luar border border-edge">
             {topic.theme}
           </span>
           {topic.trending && (
-            <span className="px-2 py-0.5 rounded text-xs font-medium bg-lava-dim text-lava border border-lava/30">
+            <span className="px-2.5 py-0.5 rounded-full font-mono text-xs text-luar border border-luar">
               trending
             </span>
           )}
@@ -213,12 +198,12 @@ function TopicCard({ topic, rank }) {
           </span>
         </div>
         <div className="text-right shrink-0">
-          <p className="font-mono text-lg text-paper tabular leading-none">{fmtScore(topic.score)}</p>
-          <p className="text-[10px] text-soft uppercase tracking-wider mt-1">score</p>
+          <p className="font-display font-bold text-2xl text-luar tabular leading-none">{fmtScore(topic.score)}</p>
+          <p className="font-mono text-[10px] text-soft uppercase tracking-[0.1em] mt-1">score</p>
         </div>
       </div>
 
-      <ScoreBar value={topic.score} />
+      <ScoreBar value={topic.score} leader={rank === 1} />
 
       {topic.languages.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-soft">
@@ -235,7 +220,7 @@ function TopicCard({ topic, rank }) {
             <li key={s.source} className="pt-2 mt-2 first:mt-0 flex items-start gap-3 text-xs">
               <span
                 className={`font-mono w-28 shrink-0 truncate ${
-                  s.corroborates ? 'text-paper' : 'text-soft'
+                  s.corroborates ? 'text-luar' : 'text-soft'
                 }`}
                 title={s.corroborates ? 'corrobora o tema' : 'abaixo do limiar'}
               >
@@ -257,7 +242,7 @@ function TopicCard({ topic, rank }) {
                   {s.signal_count} {s.signal_count === 1 ? 'sinal' : 'sinais'}
                 </span>
               </span>
-              <span className="font-mono text-paper tabular shrink-0">{fmtScore(s.score)}</span>
+              <span className="font-mono text-luar tabular shrink-0">{fmtScore(s.score)}</span>
             </li>
           ))}
         </ul>
@@ -294,12 +279,12 @@ function TrendingTab({ languages }) {
       >
         <Segmented options={WINDOW_OPTIONS} value={windowDays} onChange={setWindowDays} />
         <LanguageSelect languages={languages} value={language} onChange={setLanguage} />
-        <label className="flex items-center gap-2 text-xs text-soft bg-raised border border-edge rounded-lg px-3 py-1 cursor-pointer select-none">
+        <label className="pill cursor-pointer select-none">
           <input
             type="checkbox"
             checked={onlyTrending}
             onChange={(e) => setOnlyTrending(e.target.checked)}
-            className="accent-lava"
+            className="accent-luar"
           />
           Só trending
         </label>
@@ -307,8 +292,8 @@ function TrendingTab({ languages }) {
 
       {stackDemand && (
         <p className="text-xs text-soft">
-          Demanda de vagas para <span className="text-paper">{stackDemand.language}</span>:{' '}
-          <span className="font-mono text-paper tabular">{fmtScore(stackDemand.demand_score)}</span>
+          Demanda de vagas para <span className="text-luar">{stackDemand.language}</span>:{' '}
+          <span className="font-mono text-luar tabular">{fmtScore(stackDemand.demand_score)}</span>
           {' '}(contexto, não entra no score)
         </p>
       )}
@@ -318,9 +303,7 @@ function TrendingTab({ languages }) {
           <span className="text-soft mr-1">Categoria</span>
           <button
             onClick={() => setCategory('')}
-            className={`px-2 py-0.5 rounded border transition-all ${
-              !category ? 'bg-lava text-white border-lava' : 'bg-raised border-edge text-soft hover:text-paper'
-            }`}
+            className={!category ? 'pill-active' : 'pill'}
           >
             todas
           </button>
@@ -328,11 +311,7 @@ function TrendingTab({ languages }) {
             <button
               key={c.theme}
               onClick={() => setCategory(c.theme === category ? '' : c.theme)}
-              className={`px-2 py-0.5 rounded border transition-all ${
-                c.theme === category
-                  ? 'bg-lava text-white border-lava'
-                  : 'bg-raised border-edge text-soft hover:text-paper'
-              }`}
+              className={c.theme === category ? 'pill-active' : 'pill'}
               title={`${c.signal_count} sinais`}
             >
               {c.theme} <span className="font-mono opacity-70">{c.signal_count}</span>
@@ -396,12 +375,12 @@ function RisingRow({ item, rank }) {
   const [name, ...rest] = item.title.split(' — ')
   const description = rest.join(' — ')
   return (
-    <div className="bg-card border border-edge rounded-lg p-4 hover:border-lava/40 hover:bg-raised transition-all">
+    <div className="card p-4 hover:border-poeira hover:bg-raised transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-lava font-mono text-xs shrink-0">#{rank}</span>
-            <ExternalTitle href={item.url} className="font-medium text-sm truncate">
+            <span className="text-soft font-mono text-xs tabular shrink-0">{String(rank).padStart(2, '0')}</span>
+            <ExternalTitle href={item.url} className="font-mono text-sm truncate">
               {name}
             </ExternalTitle>
             <LanguageBadge language={item.topic} />
@@ -440,8 +419,8 @@ function HistoryNotice({ measured, estimated, awaiting }) {
   if (!estimated && !awaiting) return null
   const ranked = measured + estimated
   return (
-    <div className="bg-card border border-dashed border-edge rounded-lg px-4 py-3 text-xs text-soft space-y-1">
-      <p className="text-paper font-medium">Aguardando histórico</p>
+    <div className="bg-card border border-dashed border-poeira rounded-card px-4 py-3 text-xs text-soft space-y-1">
+      <p className="text-luar font-medium">Aguardando histórico</p>
       {estimated > 0 && (
         <p>
           {measured === 0
@@ -511,7 +490,7 @@ function RisingTab({ languages }) {
 
 function PainRow({ pain }) {
   return (
-    <div className="bg-card border border-edge rounded-lg p-4 hover:border-lava/40 hover:bg-raised transition-all">
+    <div className="card p-4 hover:border-poeira hover:bg-raised transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-1">
           <p className="text-xs font-mono text-soft truncate">{pain.repository}</p>
@@ -521,14 +500,14 @@ function PainRow({ pain }) {
           <div className="flex items-center gap-2 flex-wrap text-xs text-soft">
             <span>aberta {timeAgo(pain.published_at)}</span>
             {pain.tags.slice(0, 4).map((t) => (
-              <span key={t} className="px-1.5 py-0.5 rounded bg-raised border border-edge">
+              <span key={t} className="px-2 py-0.5 rounded-full font-mono bg-raised border border-edge">
                 {t}
               </span>
             ))}
           </div>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0 font-mono tabular">
-          <span className="text-sm text-paper">👍 {fmtNumber(pain.thumbs_up)}</span>
+          <span className="text-sm text-luar">👍 {fmtNumber(pain.thumbs_up)}</span>
           <span className="text-xs text-soft">{fmtNumber(pain.reactions_total)} reações</span>
           <span className="text-xs text-soft">{fmtNumber(pain.comments_count)} comentários</span>
         </div>
@@ -592,7 +571,7 @@ function PainsTab({ languages }) {
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="px-4 py-2 border border-edge text-sm text-paper rounded-lg hover:border-lava/40 transition-colors disabled:opacity-50 flex items-center gap-2"
+                className="btn-secondary"
               >
                 {loadingMore && <Spinner size="sm" />}
                 Carregar mais
@@ -621,25 +600,17 @@ export default function Signals() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
-        <div>
-          <h1 className="text-lg font-semibold text-paper">Sinais</h1>
-          <p className="text-xs text-soft mt-0.5">{current.hint}</p>
-        </div>
-      </div>
+      <PageHeader title="Sinais" hint={current.hint} />
 
-      <div className="flex gap-6 border-b border-edge" role="tablist">
+      <div className="flex flex-wrap gap-2 border-b border-edge pb-4" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.value}
+            type="button"
             role="tab"
             aria-selected={tab === t.value}
             onClick={() => setParams({ tab: t.value }, { replace: true })}
-            className={`pb-2 -mb-px text-sm border-b-2 transition-colors ${
-              tab === t.value
-                ? 'border-lava text-paper'
-                : 'border-transparent text-soft hover:text-paper'
-            }`}
+            className={`${tab === t.value ? 'pill-active' : 'pill'} !min-h-11 !px-5 !text-sm`}
           >
             {t.label}
           </button>

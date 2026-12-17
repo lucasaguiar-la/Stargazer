@@ -87,7 +87,7 @@ services:
       STACKEXCHANGE_KEY: ${STACKEXCHANGE_KEY:-}
       REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
       REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
-      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-meridian/1.0}
+      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-stargazer/1.0}
       REDDIT_SUBREDDITS: ${REDDIT_SUBREDDITS:-programming,learnprogramming,ExperiencedDevs}
     ports:
       # Loopback only: the public path is host nginx -> /api/, which sets the visitor IP.
@@ -153,7 +153,7 @@ services:
       STACKEXCHANGE_KEY: ${STACKEXCHANGE_KEY:-}
       REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
       REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
-      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-meridian/1.0}
+      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-stargazer/1.0}
       REDDIT_SUBREDDITS: ${REDDIT_SUBREDDITS:-programming,learnprogramming,ExperiencedDevs}
     depends_on:
       postgres:

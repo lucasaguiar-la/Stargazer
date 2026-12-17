@@ -6,11 +6,12 @@ import StarsDelta from '../components/StarsDelta'
 import MetricBar from '../components/MetricBar'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
+import Segmented from '../components/Segmented'
 
 const METRICS = [
-  { key: 'stars', label: 'Estrelas' },
-  { key: 'engagement', label: 'Engajamento' },
-  { key: 'growth', label: 'Crescimento' },
+  { value: 'stars', label: 'Estrelas' },
+  { value: 'engagement', label: 'Engajamento' },
+  { value: 'growth', label: 'Crescimento' },
 ]
 
 const LIMIT = 20
@@ -50,7 +51,7 @@ export default function Ranking() {
       <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
         <div className="flex items-center gap-3">
           <LanguageBadge language={language} className="text-sm px-3 py-1" />
-          <h1 className="text-lg font-semibold text-paper">Ranking</h1>
+          <h1 className="font-display font-bold text-3xl tracking-[-0.02em] text-luar">Ranking</h1>
         </div>
 
         <div className="flex flex-wrap gap-3 sm:ml-auto">
@@ -58,7 +59,8 @@ export default function Ranking() {
           <select
             value={language}
             onChange={(e) => navigate(`/ranking/${e.target.value}`)}
-            className="bg-card border border-edge rounded-lg px-3 py-1.5 text-sm text-paper focus:border-lava focus:outline-none transition-colors"
+            className="field"
+            aria-label="Linguagem"
           >
             {languages.map((l) => (
               <option key={l.language} value={l.language}>
@@ -68,21 +70,7 @@ export default function Ranking() {
           </select>
 
           {/* Metric tabs */}
-          <div className="flex gap-0.5 bg-raised border border-edge rounded-lg p-0.5">
-            {METRICS.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => setMetric(m.key)}
-                className={`px-3 py-1 text-xs rounded transition-all ${
-                  metric === m.key
-                    ? 'bg-lava text-white'
-                    : 'text-soft hover:text-paper'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+          <Segmented options={METRICS} value={metric} onChange={setMetric} label="Métrica" />
         </div>
       </div>
 
@@ -102,25 +90,25 @@ export default function Ranking() {
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="border-b border-edge">
-                  <th className="text-left py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium w-8">
+                  <th className="text-left py-3 pr-4 label !font-normal w-8">
                     #
                   </th>
-                  <th className="text-left py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium">
+                  <th className="text-left py-3 pr-4 label !font-normal">
                     Repositório
                   </th>
-                  <th className="text-right py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium hidden sm:table-cell">
+                  <th className="text-right py-3 pr-4 label !font-normal hidden sm:table-cell">
                     Estrelas
                   </th>
-                  <th className="text-right py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium hidden md:table-cell">
+                  <th className="text-right py-3 pr-4 label !font-normal hidden md:table-cell">
                     Forks
                   </th>
-                  <th className="text-right py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium hidden lg:table-cell">
+                  <th className="text-right py-3 pr-4 label !font-normal hidden lg:table-cell">
                     Issues
                   </th>
-                  <th className="py-3 pr-4 text-xs uppercase tracking-wider text-soft font-medium hidden md:table-cell w-36">
+                  <th className="py-3 pr-4 label !font-normal hidden md:table-cell w-36">
                     Score
                   </th>
-                  <th className="text-right py-3 text-xs uppercase tracking-wider text-soft font-medium hidden sm:table-cell">
+                  <th className="text-right py-3 label !font-normal hidden sm:table-cell">
                     30d
                   </th>
                 </tr>
@@ -140,7 +128,7 @@ export default function Ranking() {
                       </td>
                       <td className="py-3 pr-4">
                         <Link to={`/repo/${repo.id}`}>
-                          <span className="font-medium text-paper hover:text-lava transition-colors">
+                          <span className="font-mono text-luar hover:underline underline-offset-4">
                             {repo.full_name}
                           </span>
                           {repo.description && (
@@ -151,7 +139,7 @@ export default function Ranking() {
                         </Link>
                       </td>
                       <td className="py-3 pr-4 text-right hidden sm:table-cell">
-                        <span className="font-mono text-paper tabular">
+                        <span className="font-mono text-luar tabular">
                           {snap?.stars_count?.toLocaleString() ?? '—'}
                         </span>
                       </td>
@@ -187,14 +175,14 @@ export default function Ranking() {
               <button
                 disabled={!hasPrev}
                 onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
-                className="px-3 py-1.5 text-xs border border-edge rounded-lg disabled:opacity-30 hover:border-lava/50 hover:text-lava transition-all disabled:cursor-not-allowed"
+                className="btn-secondary !text-xs !px-4"
               >
                 ← Anterior
               </button>
               <button
                 disabled={!hasNext}
                 onClick={() => setOffset((o) => o + LIMIT)}
-                className="px-3 py-1.5 text-xs border border-edge rounded-lg disabled:opacity-30 hover:border-lava/50 hover:text-lava transition-all disabled:cursor-not-allowed"
+                className="btn-secondary !text-xs !px-4"
               >
                 Próximo →
               </button>

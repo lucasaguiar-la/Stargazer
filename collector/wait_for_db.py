@@ -7,7 +7,7 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy.engine import Engine
 
-logger = logging.getLogger("meridian.collector")
+logger = logging.getLogger("stargazer.collector")
 
 _ROOT = Path(__file__).resolve().parent.parent
 

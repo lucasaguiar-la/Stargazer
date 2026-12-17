@@ -3,6 +3,7 @@ import { searchRepositories, getLanguages } from '../api/client'
 import RepoCard from '../components/RepoCard'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
+import PageHeader from '../components/PageHeader'
 
 const LIMIT = 20
 
@@ -68,7 +69,7 @@ export default function Search() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-lg font-semibold text-paper">Buscar Repositórios</h1>
+      <PageHeader title="Buscar repositórios" hint="Por nome ou descrição, entre os repositórios monitorados" />
 
       {/* Search controls */}
       <div className="flex gap-3 flex-wrap">
@@ -79,14 +80,16 @@ export default function Search() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por nome ou descrição..."
-            className="w-full bg-card border border-edge rounded-lg pl-9 pr-4 py-2.5 text-sm text-paper placeholder:text-soft focus:border-lava focus:outline-none transition-colors"
+            aria-label="Buscar repositórios"
+            className="field w-full !pl-9 !pr-4"
           />
         </div>
 
         <select
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
-          className="bg-card border border-edge rounded-lg px-3 py-2.5 text-sm text-paper focus:border-lava focus:outline-none transition-colors"
+          className="field"
+          aria-label="Linguagem"
         >
           <option value="">Todas linguagens</option>
           {languages.map((l) => (
@@ -130,14 +133,14 @@ export default function Search() {
                 <button
                   disabled={!hasPrev}
                   onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
-                  className="px-3 py-1.5 text-xs border border-edge rounded-lg disabled:opacity-30 hover:border-lava/50 hover:text-lava transition-all disabled:cursor-not-allowed"
+                  className="btn-secondary !text-xs !px-4"
                 >
                   ← Anterior
                 </button>
                 <button
                   disabled={!hasNext}
                   onClick={() => setOffset((o) => o + LIMIT)}
-                  className="px-3 py-1.5 text-xs border border-edge rounded-lg disabled:opacity-30 hover:border-lava/50 hover:text-lava transition-all disabled:cursor-not-allowed"
+                  className="btn-secondary !text-xs !px-4"
                 >
                   Próximo →
                 </button>

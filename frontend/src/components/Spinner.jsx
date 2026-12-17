@@ -1,6 +1,16 @@
+import StarMark from './StarMark'
+
 export default function Spinner({ size = 'md' }) {
-  const s = { sm: 'w-4 h-4', md: 'w-7 h-7', lg: 'w-10 h-10' }[size] ?? 'w-7 h-7'
+  // Inside buttons: a small ring in the text colour.
+  if (size === 'sm') {
+    return (
+      <span className="w-4 h-4 border-2 border-current border-r-transparent rounded-full animate-spin" aria-hidden="true" />
+    )
+  }
   return (
-    <div className={`${s} border-2 border-edge border-t-lava rounded-full animate-spin`} />
+    <div role="status" className="flex flex-col items-center gap-3">
+      <StarMark className={`${size === 'lg' ? 'w-10 h-10' : 'w-7 h-7'} text-poeira animate-pulse`} />
+      <span className="text-xs text-soft">Carregando…</span>
+    </div>
   )
 }

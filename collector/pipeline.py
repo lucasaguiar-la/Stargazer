@@ -14,7 +14,7 @@ from core.transformer import calculate_engagement_score
 from db.models import CollectorRun, Repository, RepositorySnapshot
 from db.session import SessionLocal
 
-logger = logging.getLogger("meridian.collector")
+logger = logging.getLogger("stargazer.collector")
 
 
 def _upsert_repository(db: Session, repo_data: dict) -> int:

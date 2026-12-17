@@ -21,7 +21,7 @@ from collector.github_client import GitHubClient, build_keyword_query, normalize
 from config.settings import settings
 from db.models import KeywordCheck
 
-logger = logging.getLogger("meridian.free_space")
+logger = logging.getLogger("stargazer.free_space")
 
 
 @dataclass(frozen=True)

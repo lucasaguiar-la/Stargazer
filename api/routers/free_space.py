@@ -13,7 +13,7 @@ from collector.free_space import check_free_space, result_from_row
 from collector.github_client import RateLimitError, normalize_keyword
 from db.models import KeywordCheck
 
-logger = logging.getLogger("meridian.api")
+logger = logging.getLogger("stargazer.api")
 
 router = APIRouter(prefix="/signals/free-space", tags=["signals"])
 

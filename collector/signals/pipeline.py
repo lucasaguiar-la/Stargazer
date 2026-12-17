@@ -15,7 +15,7 @@ from config.settings import settings
 from db.models import SignalRecord, SignalSnapshot
 from db.session import SessionLocal
 
-logger = logging.getLogger("meridian.signals")
+logger = logging.getLogger("stargazer.signals")
 
 MAX_URL_LENGTH = 1024
 

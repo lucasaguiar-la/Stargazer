@@ -4,7 +4,7 @@ from pythonjsonlogger import jsonlogger
 from config.settings import settings
 
 
-def setup_logging(service: str = "meridian") -> logging.Logger:
+def setup_logging(service: str = "stargazer") -> logging.Logger:
     logger = logging.getLogger(service)
     logger.setLevel(getattr(logging, settings.log_level.upper(), logging.INFO))
 

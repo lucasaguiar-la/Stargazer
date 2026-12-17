@@ -11,7 +11,7 @@ from collector.run_tracker import record_skipped, track_source
 from db.models import JobMarketSnapshot
 from db.session import SessionLocal
 
-logger = logging.getLogger("meridian.market")
+logger = logging.getLogger("stargazer.market")
 
 SOURCE_ADZUNA = "adzuna"
 SOURCE_REMOTEOK = "remoteok"

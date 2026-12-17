@@ -18,19 +18,19 @@ from config.logger import setup_logging
 from config.settings import settings
 from db.session import engine
 
-setup_logging("meridian.api")
-logger = logging.getLogger("meridian.api")
+setup_logging("stargazer.api")
+logger = logging.getLogger("stargazer.api")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Meridian API starting up. Version: %s", settings.app_version)
+    logger.info("Stargazer API starting up. Version: %s", settings.app_version)
     yield
-    logger.info("Meridian API shutting down.")
+    logger.info("Stargazer API shutting down.")
 
 
 app = FastAPI(
-    title="Meridian API",
+    title="Stargazer API",
     description="GitHub repository insights platform",
     version=settings.app_version,
     lifespan=lifespan,

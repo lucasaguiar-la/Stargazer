@@ -8,7 +8,7 @@ from collector.languages import get_active_languages
 from db.models import Report, Repository, RepositorySnapshot
 from db.session import SessionLocal
 
-logger = logging.getLogger("meridian.reports")
+logger = logging.getLogger("stargazer.reports")
 
 TOP_N = 10
 

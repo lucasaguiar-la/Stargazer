@@ -64,7 +64,7 @@ function Row({ label, children }) {
   return (
     <div className="flex justify-between gap-3">
       <dt className="text-soft">{label}</dt>
-      <dd className="text-paper font-mono tabular text-right">{children}</dd>
+      <dd className="text-luar font-mono tabular text-right">{children}</dd>
     </div>
   )
 }
@@ -86,7 +86,7 @@ function LanguageRuns({ runs }) {
           <span
             key={r.language}
             title={tip}
-            className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-raised border border-edge text-xs text-paper"
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-raised border border-edge font-mono text-xs text-luar"
           >
             <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
             {r.language}
@@ -118,12 +118,12 @@ function SourceCard({ source }) {
 
   return (
     <div
-      className={`bg-card border rounded-xl p-4 space-y-3 ${border} ${
+      className={`bg-card border rounded-card p-4 space-y-3 ${border} ${
         source.enabled ? '' : 'opacity-50'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-paper truncate">
+        <p className="text-sm font-medium text-luar truncate">
           {LABELS[source.source] ?? source.source}
         </p>
         <div className="flex items-center gap-2 shrink-0">
@@ -173,7 +173,7 @@ export default function SourceStatusPanel({ sources }) {
         if (items.length === 0) return null
         return (
           <div key={group.title} className="space-y-2">
-            <p className="text-xs text-soft">{group.title}</p>
+            <p className="label">{group.title}</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {items.map((s) => (
                 <SourceCard key={s.source} source={s} />

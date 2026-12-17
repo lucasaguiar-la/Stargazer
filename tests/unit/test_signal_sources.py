@@ -342,7 +342,7 @@ def test_empty_github_search_logs_a_warning_with_the_query(caplog):
         created_within_days=365, pushed_within_days=30, min_stars=50, max_stars=1000,
         exclude_forks=True, exclude_archived=True, repo_topics=[],
     )
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert source.fetch_topic("python", 5) == []
     [record] = [r for r in caplog.records if r.levelname == "WARNING"]
     message = record.getMessage()
@@ -356,7 +356,7 @@ def test_empty_search_with_topics_explains_the_and_rule(caplog):
         min_stars=50, max_stars=1000, created_within_days=0, pushed_within_days=0,
         exclude_forks=True, exclude_archived=True, repo_topics=["cli", "ai"],
     )
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         source.fetch_topic("rust", 5)
     message = caplog.records[-1].getMessage()
     assert "topic:cli topic:ai" in message
@@ -375,6 +375,6 @@ def test_non_empty_github_search_does_not_warn(caplog):
     source = GitHubSource(
         client=client, repo_topics=["cli"], min_readme_bytes=0
     )
-    with caplog.at_level("WARNING", logger="meridian.signals"):
+    with caplog.at_level("WARNING", logger="stargazer.signals"):
         assert len(source.fetch_topic("python", 5)) == 1
     assert not [r for r in caplog.records if r.levelname == "WARNING"]

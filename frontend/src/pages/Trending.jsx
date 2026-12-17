@@ -3,6 +3,8 @@ import { getTrending, getLanguages } from '../api/client'
 import RepoCard from '../components/RepoCard'
 import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
+import PageHeader from '../components/PageHeader'
+import Segmented from '../components/Segmented'
 
 const DAYS_OPTIONS = [
   { value: 7, label: '7 dias' },
@@ -31,48 +33,22 @@ export default function Trending() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
-        <div>
-          <h1 className="text-lg font-semibold text-paper">Trending</h1>
-          <p className="text-xs text-soft mt-0.5">
-            Repositórios com maior crescimento de estrelas
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2 sm:ml-auto">
-          {/* Period selector */}
-          <div className="flex gap-0.5 bg-raised border border-edge rounded-lg p-0.5">
-            {DAYS_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                onClick={() => setDays(opt.value)}
-                className={`px-3 py-1 text-xs rounded transition-all ${
-                  days === opt.value
-                    ? 'bg-lava text-white'
-                    : 'text-soft hover:text-paper'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Language filter */}
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            className="bg-card border border-edge rounded-lg px-3 py-1 text-sm text-paper focus:border-lava focus:outline-none transition-colors"
-          >
-            <option value="">Todas linguagens</option>
-            {languages.map((l) => (
-              <option key={l.language} value={l.language}>
-                {l.language}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <PageHeader title="Trending" hint="Repositórios com maior crescimento de estrelas">
+        <Segmented options={DAYS_OPTIONS} value={days} onChange={setDays} label="Período" />
+        <select
+          value={language}
+          onChange={(e) => setLanguage(e.target.value)}
+          className="field"
+          aria-label="Linguagem"
+        >
+          <option value="">Todas linguagens</option>
+          {languages.map((l) => (
+            <option key={l.language} value={l.language}>
+              {l.language}
+            </option>
+          ))}
+        </select>
+      </PageHeader>
 
       {/* Content */}
       {loading ? (

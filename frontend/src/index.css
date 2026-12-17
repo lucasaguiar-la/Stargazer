@@ -54,49 +54,92 @@
 }
 
 :root {
-  /* Tokens da marca */
-  --meridian-grafite: #12151C;
-  --meridian-vermelhao: #FF4500;
-  --meridian-papel: #F3EFE6;
-  --meridian-pedra: #8A8578;
-  --meridian-giz: #FFFFFF;
-  --meridian-font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
-  --meridian-font-ui: 'Inter', system-ui, -apple-system, sans-serif;
-  --meridian-font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
-  --meridian-radius-card: 16px;
-  --meridian-radius-chip: 999px;
-
-  /* Superfícies do app (mesmos valores do tailwind.config.js) */
-  --lava: var(--meridian-vermelhao);
-  --canvas: var(--meridian-grafite);
-  --card: #191D26;
-  --raised: #222732;
-  --edge: #2E3440;
-  --paper: var(--meridian-papel);
-  --up: #22c55e;
-  --down: #ef4444;
+  /* Stargazer brand tokens */
+  --stargazer-noite: #12151C;
+  --stargazer-antares: #FF4500;
+  --stargazer-luar: #F3EFE6;
+  --stargazer-poeira: #8A8578;
+  --stargazer-giz: #FFFFFF;
+  --stargazer-nevoa: #1B2030;
+  --stargazer-linha: #2B3245;
+  --stargazer-poeira-clara: #A39E90;
+  --stargazer-poeira-escura: #5F5B50;
+  --stargazer-antares-hover: #FF5C1A;
+  --stargazer-antares-dim: rgba(255, 69, 0, 0.12);
+  color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background-color: var(--canvas);
-  color: var(--paper);
+  background-color: var(--stargazer-noite);
+  color: var(--stargazer-luar);
   font-family: Inter, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--canvas); }
-::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #3A4150; }
+::-webkit-scrollbar-track { background: var(--stargazer-noite); }
+::-webkit-scrollbar-thumb { background: var(--stargazer-linha); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--stargazer-poeira); }
 
 :focus-visible {
-  outline: 2px solid var(--lava);
+  outline: 2px solid var(--stargazer-luar);
   outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    @apply bg-card border border-edge rounded-card;
+  }
+  /* Small uppercase caption in the data font. */
+  .label {
+    @apply font-mono text-xs uppercase tracking-[0.1em] text-soft;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-button text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply btn bg-lava text-noite font-semibold hover:bg-lava-hover;
+  }
+  .btn-secondary {
+    @apply btn border border-edge text-luar hover:border-poeira;
+  }
+  /* Tabs and filters. */
+  .pill {
+    @apply inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full border border-edge font-mono text-xs text-soft transition-colors hover:text-luar hover:border-poeira;
+  }
+  .pill-active {
+    @apply inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full border border-luar bg-luar font-mono text-xs font-medium text-noite;
+  }
+  .field {
+    @apply bg-card border border-edge rounded-button min-h-11 px-3 text-sm text-luar placeholder:text-soft focus:border-poeira;
+  }
+}
+
+/* The "you are here" point of the star map breathes slowly. */
+@keyframes here {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.7; }
+}
+
+.pulse-here {
+  animation: here 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .tabular {
@@ -116,4 +159,15 @@ body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* Star map captions: SVG units, larger on narrow screens where the map shrinks. */
+.map-label {
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .map-label {
+    font-size: 17px;
+  }
 }

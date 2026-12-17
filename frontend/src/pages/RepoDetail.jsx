@@ -5,14 +5,15 @@ import LanguageBadge from '../components/LanguageBadge'
 import StarsDelta from '../components/StarsDelta'
 import HistoryChart from '../components/HistoryChart'
 import Spinner from '../components/Spinner'
+import Segmented from '../components/Segmented'
 
 function MetricCard({ label, value, muted = false }) {
   return (
-    <div className="bg-card border border-edge rounded-xl px-5 py-4">
-      <p className="text-xs text-soft mb-2 uppercase tracking-wider">{label}</p>
+    <div className="card px-5 py-4">
+      <p className="label mb-2">{label}</p>
       <p
         className={`text-2xl font-mono font-bold tabular leading-none ${
-          muted ? 'text-soft' : 'text-paper'
+          muted ? 'text-soft' : 'text-luar'
         }`}
       >
         {value ?? '—'}
@@ -29,7 +30,7 @@ function GitHubIcon() {
   )
 }
 
-const PERIOD_OPTIONS = [30, 90, 180, 365]
+const PERIOD_OPTIONS = [30, 90, 180, 365].map((d) => ({ value: d, label: `${d}d` }))
 
 export default function RepoDetail() {
   const { id } = useParams()
@@ -63,7 +64,7 @@ export default function RepoDetail() {
     return (
       <div className="text-center py-20 text-soft text-sm">
         Repositório não encontrado.{' '}
-        <Link to="/" className="text-lava hover:underline">
+        <Link to="/" className="text-luar underline underline-offset-4">
           Voltar ao início
         </Link>
       </div>
@@ -76,7 +77,7 @@ export default function RepoDetail() {
     <div className="space-y-6">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-soft">
-        <Link to="/" className="hover:text-lava transition-colors">
+        <Link to="/" className="hover:text-luar transition-colors">
           Home
         </Link>
         {repo.language && (
@@ -84,14 +85,14 @@ export default function RepoDetail() {
             <span className="text-edge">›</span>
             <Link
               to={`/ranking/${repo.language.toLowerCase()}`}
-              className="hover:text-lava transition-colors"
+              className="hover:text-luar transition-colors"
             >
               {repo.language}
             </Link>
           </>
         )}
         <span className="text-edge">›</span>
-        <span className="text-paper truncate max-w-xs">{repo.name}</span>
+        <span className="text-luar truncate max-w-xs">{repo.name}</span>
       </nav>
 
       {/* Repo header */}
@@ -99,7 +100,7 @@ export default function RepoDetail() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-2">
-              <h1 className="text-2xl font-bold text-paper break-all">
+              <h1 className="font-display font-bold text-3xl tracking-[-0.02em] text-luar break-all">
                 {repo.full_name}
               </h1>
               <LanguageBadge language={repo.language} />
@@ -121,7 +122,7 @@ export default function RepoDetail() {
               href={repo.html_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="shrink-0 flex items-center gap-2 px-4 py-2 bg-card border border-edge rounded-lg text-sm text-paper hover:border-lava/50 hover:text-lava transition-all"
+              className="btn-secondary shrink-0"
             >
               <GitHubIcon />
               GitHub
@@ -151,13 +152,13 @@ export default function RepoDetail() {
       {snap && (snap.stars_delta_7d != null || snap.stars_delta_30d != null) && (
         <div className="flex flex-wrap gap-3">
           {snap.stars_delta_7d != null && (
-            <div className="flex items-center gap-3 bg-card border border-edge rounded-lg px-4 py-2.5">
+            <div className="card flex items-center gap-3 px-4 py-2.5">
               <span className="text-xs text-soft">Últimos 7 dias</span>
               <StarsDelta value={snap.stars_delta_7d} className="text-sm" />
             </div>
           )}
           {snap.stars_delta_30d != null && (
-            <div className="flex items-center gap-3 bg-card border border-edge rounded-lg px-4 py-2.5">
+            <div className="card flex items-center gap-3 px-4 py-2.5">
               <span className="text-xs text-soft">Últimos 30 dias</span>
               <StarsDelta value={snap.stars_delta_30d} className="text-sm" />
             </div>
@@ -166,26 +167,12 @@ export default function RepoDetail() {
       )}
 
       {/* History chart */}
-      <div className="bg-card border border-edge rounded-xl p-5">
-        <div className="flex items-center justify-between mb-5">
-          <p className="text-xs uppercase tracking-widest text-soft">
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <p className="label">
             Histórico de estrelas
           </p>
-          <div className="flex gap-1">
-            {PERIOD_OPTIONS.map(d => (
-              <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`text-xs px-2.5 py-1 rounded-md transition-colors ${
-                  days === d
-                    ? 'bg-lava text-white'
-                    : 'text-soft border border-edge hover:text-paper hover:border-lava/50'
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
+          <Segmented options={PERIOD_OPTIONS} value={days} onChange={setDays} label="Período" />
         </div>
         {historyLoading ? (
           <div className="flex justify-center py-10">
@@ -201,17 +188,17 @@ export default function RepoDetail() {
       </div>
 
       {/* Meta info */}
-      <div className="bg-card border border-edge rounded-xl p-5 text-xs text-soft space-y-2">
+      <div className="card p-5 text-xs text-soft space-y-2">
         {repo.owner_login && (
           <p>
             Criado por{' '}
-            <span className="text-paper font-medium">@{repo.owner_login}</span>
+            <span className="text-luar font-medium">@{repo.owner_login}</span>
           </p>
         )}
         {repo.created_at && (
           <p>
             Data de criação:{' '}
-            <span className="text-paper">
+            <span className="text-luar">
               {new Date(repo.created_at).toLocaleDateString('pt-BR', {
                 year: 'numeric',
                 month: 'long',
@@ -222,7 +209,7 @@ export default function RepoDetail() {
         )}
         <p>
           GitHub ID:{' '}
-          <span className="font-mono text-paper">{repo.id}</span>
+          <span className="font-mono text-luar">{repo.id}</span>
         </p>
       </div>
     </div>

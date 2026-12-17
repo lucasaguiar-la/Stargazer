@@ -9,7 +9,7 @@ import requests
 
 from config.settings import settings
 
-logger = logging.getLogger("meridian.collector")
+logger = logging.getLogger("stargazer.collector")
 
 GITHUB_API_BASE = "https://api.github.com"
 
