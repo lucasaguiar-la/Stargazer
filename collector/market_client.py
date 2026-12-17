@@ -82,7 +82,7 @@ class RemoteOKClient:
         self._session = requests.Session()
         # RemoteOK's usage terms ask API consumers to identify themselves.
         self._session.headers.update(
-            {"User-Agent": "Stargazer (https://github.com/lucasaguiar-la/Meridian)"}
+            {"User-Agent": "Stargazer (https://github.com/lucasaguiar-la/Stargazer)"}
         )
 
     def fetch_listings(self) -> list[dict]:

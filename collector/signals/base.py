@@ -14,7 +14,7 @@ from typing import ClassVar, Optional, Sequence
 logger = logging.getLogger("stargazer.signals")
 
 # Sent to APIs that ask clients to identify themselves.
-USER_AGENT = "Stargazer (https://github.com/lucasaguiar-la/Meridian)"
+USER_AGENT = "Stargazer (https://github.com/lucasaguiar-la/Stargazer)"
 
 
 class SourceError(Exception):
