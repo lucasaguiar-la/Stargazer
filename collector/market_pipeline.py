@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from collector.languages import get_active_languages
 from collector.market_client import AdzunaClient, RemoteOKClient
 from collector.run_tracker import record_skipped, track_source
+from core.redact import redact_secrets
 from db.models import JobMarketSnapshot
 from db.session import SessionLocal
 
@@ -53,8 +54,9 @@ def collect_adzuna_language(language: str, client: Optional[AdzunaClient] = None
         return {"language": language, "source": SOURCE_ADZUNA, "open_positions_count": count}
     except Exception as exc:
         db.rollback()
-        logger.warning("Failed to collect Adzuna market data for %s: %s", language, exc)
-        return {"language": language, "source": SOURCE_ADZUNA, "error": str(exc)}
+        error = redact_secrets(str(exc))  # the URL in it carries the credentials
+        logger.warning("Failed to collect Adzuna market data for %s: %s", language, error)
+        return {"language": language, "source": SOURCE_ADZUNA, "error": error}
     finally:
         db.close()
 

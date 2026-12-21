@@ -10,6 +10,7 @@ from typing import Callable, Optional, Sequence
 
 from sqlalchemy import update
 
+from core.redact import redact_secrets
 from db.models import CollectorRun
 from db.session import SessionLocal
 
@@ -50,7 +51,7 @@ def finish_run(
                 .values(
                     status=status,
                     items_collected=items,
-                    error_message=error[:MAX_ERROR_LENGTH] if error else None,
+                    error_message=redact_secrets(error)[:MAX_ERROR_LENGTH] if error else None,
                     finished_at=datetime.now(tz=timezone.utc),
                 )
             )

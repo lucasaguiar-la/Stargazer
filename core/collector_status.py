@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings as default_settings
+from core.redact import redact_secrets
 from db.models import CollectorRun
 
 # (source, interval setting) for every source the collector can run.
@@ -96,7 +97,7 @@ def _latest_github_runs(db: Session, languages: list[str]) -> list[dict]:
             "started_at": _aware(by_language[lang].started_at),
             "finished_at": _aware(by_language[lang].finished_at),
             "items_collected": by_language[lang].items_collected,
-            "error_message": by_language[lang].error_message,
+            "error_message": redact_secrets(by_language[lang].error_message),
         }
         for lang in languages
         if lang in by_language
@@ -156,7 +157,7 @@ def get_sources_status(
                     "finished_at": last.finished_at,
                     "status": last.status,
                     "items_collected": last.items_collected,
-                    "error_message": last.error_message,
+                    "error_message": redact_secrets(last.error_message),
                     "language": last.language,
                 },
                 next_run_estimate=started_at + timedelta(hours=interval_hours),
