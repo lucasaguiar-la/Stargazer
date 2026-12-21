@@ -16,7 +16,10 @@ SOURCES = [
     ("signals:github", "signals_collect_interval_hours"),
     ("signals:github_issues", "signals_collect_interval_hours"),
     ("signals:stackoverflow", "signals_collect_interval_hours"),
+    ("signals:stackoverflow_unanswered", "signals_collect_interval_hours"),
     ("signals:hackernews", "signals_collect_interval_hours"),
+    ("signals:hackernews_ask", "signals_collect_interval_hours"),
+    ("signals:tool_requests", "signals_collect_interval_hours"),
     ("signals:devto", "signals_collect_interval_hours"),
     ("signals:reddit", "signals_collect_interval_hours"),
 ]

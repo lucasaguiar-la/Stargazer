@@ -31,14 +31,15 @@ class SignalListOut(BaseModel):
 
 class PainSignalOut(BaseModel):
     source: str
-    repository: str  # "owner/repo"
+    repository: Optional[str] = None  # "owner/repo", only for GitHub issues
     title: str
     url: str
     tags: list[str]
-    thumbs_up: int
-    reactions_total: int  # every reaction, of any kind
-    comments_count: int
-    published_at: datetime  # when the issue was opened
+    metric: int  # the source's own count: thumbs up, score (votes) or points
+    metric_label: str  # "thumbs_up", "score" or "points"
+    reactions_total: int  # every reaction of an issue; the score or points of the others
+    comments_count: int  # 0 where the source doesn't tell
+    published_at: datetime  # when the issue or question was opened
     collected_at: datetime
     # new_tool | extension | contribution | maintenance; null when its labels don't say.
     kind: Optional[str] = None

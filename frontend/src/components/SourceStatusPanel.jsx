@@ -14,6 +14,9 @@ const LABELS = {
   'signals:github_issues': 'GitHub Issues',
   'signals:stackoverflow': 'Stack Overflow',
   'signals:hackernews': 'Hacker News',
+  'signals:stackoverflow_unanswered': 'Stack Overflow sem resposta',
+  'signals:hackernews_ask': 'Ask HN',
+  'signals:tool_requests': 'Pedidos de ferramenta',
   'signals:devto': 'dev.to',
   'signals:reddit': 'Reddit',
 }

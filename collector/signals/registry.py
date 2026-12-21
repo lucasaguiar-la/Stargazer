@@ -6,21 +6,27 @@ SOURCES and add the matching `signals_<name>_enabled` flag to the settings.
 """
 from config.settings import settings
 
-from collector.signals.base import SignalSource
+from collector.signals.base import SignalSource, SignalType
 from collector.signals.sources import (
     DevToSource,
     GitHubIssuesSource,
     GitHubSource,
+    HackerNewsAskSource,
     HackerNewsSource,
     RedditSource,
     StackOverflowSource,
+    StackOverflowUnansweredSource,
+    ToolRequestsSource,
 )
 
 SOURCES: dict[str, type[SignalSource]] = {
     GitHubSource.name: GitHubSource,
     GitHubIssuesSource.name: GitHubIssuesSource,
     StackOverflowSource.name: StackOverflowSource,
+    StackOverflowUnansweredSource.name: StackOverflowUnansweredSource,
     HackerNewsSource.name: HackerNewsSource,
+    HackerNewsAskSource.name: HackerNewsAskSource,
+    ToolRequestsSource.name: ToolRequestsSource,
     DevToSource.name: DevToSource,
     RedditSource.name: RedditSource,
 }
@@ -33,6 +39,11 @@ def is_enabled(name: str) -> bool:
 def cumulative_sources() -> list[str]:
     """Names of the sources whose metric accumulates (growth speed applies)."""
     return [name for name, cls in SOURCES.items() if cls.cumulative_metric]
+
+
+def pain_sources() -> list[str]:
+    """Names of the sources whose signals are pains, enabled or not (old rows stay)."""
+    return [name for name, cls in SOURCES.items() if cls.signal_type is SignalType.PAIN]
 
 
 def non_analytics_sources() -> list[str]:

@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+from fastapi import HTTPException
+
 from api.routers.signals import (
     PainSort,
     pain_signals,
@@ -16,15 +19,16 @@ TODAY = NOW.date()
 
 def _add(db, sid, source="github_issues", topic="python", thumbs=10, total=None, comments=0,
          collected_at=NOW, tags=None, signal_type="pain", themes=None, pain_kind=None):
-    issues = source == "github_issues"
+    has_reactions = signal_type == "pain"
+    label = {"stackoverflow_unanswered": "score", "hackernews_ask": "points"}.get(source, "thumbs_up")
     db.add(
         SignalRecord(
             id=sid, source=source, signal_type=signal_type, title=f"s{sid}",
             url=f"https://github.com/o/r{sid}/issues/{sid}", tags=tags or [topic],
             themes=themes or [topic],
-            metric=thumbs, metric_label="thumbs_up",
-            reactions_total=(thumbs if total is None else total) if issues else None,
-            comments_count=comments if issues else None,
+            metric=thumbs, metric_label=label,
+            reactions_total=(thumbs if total is None else total) if has_reactions else None,
+            comments_count=comments if has_reactions else None,
             published_at=NOW - timedelta(days=1), collected_at=collected_at,
             pain_kind=pain_kind,
         )
@@ -34,9 +38,9 @@ def _add(db, sid, source="github_issues", topic="python", thumbs=10, total=None,
 
 
 def _pains(db, sort=PainSort.THUMBS_UP, language=None, min_reactions=None, limit=50, offset=0,
-           kind=None):
+           kind=None, source=None):
     return pain_signals(
-        sort=sort, language=language, min_reactions=min_reactions, kind=kind,
+        sort=sort, language=language, source=source, min_reactions=min_reactions, kind=kind,
         limit=limit, offset=offset, db=db,
     )
 
@@ -57,7 +61,7 @@ def test_both_orders(db_session):
     assert _titles(_pains(db_session)) == ["s1", "s3", "s2"]
     assert _titles(_pains(db_session, sort=PainSort.ENGAGEMENT)) == ["s2", "s1", "s3"]  # 310, 50, 35
     first = _pains(db_session).data[0]
-    assert first.repository == "o/r1" and first.thumbs_up == 50
+    assert first.repository == "o/r1" and first.metric == 50
 
 
 def test_reaction_floor_counts_every_reaction(db_session):
@@ -105,6 +109,55 @@ def test_an_empty_database_still_lists_every_kind(db_session):
     }
 
 
+def test_pains_of_every_pain_source_are_listed_and_filtered_by_source(db_session):
+    _add(db_session, 1, thumbs=50)
+    _add(db_session, 2, source="stackoverflow_unanswered", thumbs=8)
+    _add(db_session, 3, source="hackernews_ask", thumbs=30, comments=12)
+    _add(db_session, 4, source="github", signal_type="trend", thumbs=999)
+    assert sorted(_titles(_pains(db_session))) == ["s1", "s2", "s3"]
+    assert _titles(_pains(db_session, source="hackernews_ask")) == ["s3"]
+    by_title = {p.title: p for p in _pains(db_session).data}
+    assert by_title["s1"].repository == "o/r1"
+    assert by_title["s2"].repository is None
+    assert (by_title["s2"].metric, by_title["s2"].metric_label) == (8, "score")
+    assert (by_title["s3"].metric, by_title["s3"].metric_label) == (30, "points")
+    assert by_title["s3"].comments_count == 12
+
+
+def test_a_source_that_is_not_a_pain_source_is_refused(db_session):
+    with pytest.raises(HTTPException) as refused:
+        _pains(db_session, source="github")
+    assert refused.value.status_code == 422
+
+
+def test_each_source_best_comes_first_whatever_its_numbers(db_session):
+    # 900 thumbs up and 5 votes cannot be compared: the standing inside the source decides.
+    _add(db_session, 1, thumbs=900)
+    _add(db_session, 2, thumbs=800)
+    _add(db_session, 3, source="stackoverflow_unanswered", thumbs=6)
+    _add(db_session, 4, source="stackoverflow_unanswered", thumbs=5)
+    titles = _titles(_pains(db_session))
+    assert set(titles[:2]) == {"s1", "s3"} and set(titles[2:]) == {"s2", "s4"}
+    assert titles[:2] == ["s1", "s3"]  # a tie of standing goes to the larger number
+
+
+def test_the_reaction_floor_of_the_collection_only_binds_github_issues(db_session):
+    _add(db_session, 1, thumbs=2, total=2)  # an issue under the collection floor (5)
+    _add(db_session, 2, source="stackoverflow_unanswered", thumbs=3)
+    assert _titles(_pains(db_session)) == ["s2"]
+    assert sorted(_titles(_pains(db_session, min_reactions=0))) == ["s1", "s2"]
+    assert _titles(_pains(db_session, min_reactions=3)) == ["s2"]  # an explicit floor binds all
+
+
+def test_a_source_that_stopped_does_not_hide_the_others(db_session):
+    _add(db_session, 1, collected_at=NOW)
+    _add(db_session, 2, source="hackernews_ask", collected_at=NOW - timedelta(days=30))
+    _add(db_session, 3, source="hackernews_ask", collected_at=NOW - timedelta(days=30, hours=1))
+    _add(db_session, 4, source="hackernews_ask", collected_at=NOW - timedelta(days=40))
+    # each is measured from the latest collection of its own source
+    assert sorted(_titles(_pains(db_session))) == ["s1", "s2", "s3"]
+
+
 def test_issues_that_stopped_coming_back_are_hidden(db_session):
     _add(db_session, 1, collected_at=NOW)
     _add(db_session, 2, collected_at=NOW - timedelta(hours=12))
@@ -120,7 +173,7 @@ def test_a_stopped_collector_does_not_empty_the_list(db_session):
 def test_only_issues_are_listed_and_pages_work(db_session):
     _add(db_session, 1, thumbs=30)
     _add(db_session, 2, thumbs=20)
-    _add(db_session, 3, source="reddit", thumbs=999)
+    _add(db_session, 3, source="github", signal_type="trend", thumbs=999)
     out = _pains(db_session, limit=1, offset=1)
     assert _titles(out) == ["s2"] and out.meta.total == 2
 

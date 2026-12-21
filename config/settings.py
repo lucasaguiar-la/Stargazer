@@ -189,6 +189,21 @@ class Settings(BaseSettings):
     # No credentials needed, so they run by default.
     signals_hackernews_enabled: bool = True
     signals_devto_enabled: bool = True
+    # More pain sources, none of which needs credentials. They are listed with the
+    # issues in /signals/pains and kept out of the trending ranking.
+    # Stack Overflow: questions of the language with no answer, by votes.
+    signals_stackoverflow_unanswered_enabled: bool = True
+    signals_stackoverflow_unanswered_within_days: int = Field(180, ge=1)
+    signals_stackoverflow_unanswered_min_score: int = Field(3, ge=0)
+    # Ask HN: posts that mention the language, by points.
+    signals_hackernews_ask_enabled: bool = True
+    signals_hackernews_ask_within_days: int = Field(180, ge=1)
+    signals_hackernews_ask_min_points: int = Field(5, ge=0)
+    # "Is there a tool for...?": Ask HN titles that ask it, and Software Recommendations
+    # questions of the language that have no accepted answer.
+    signals_tool_requests_enabled: bool = True
+    signals_tool_requests_within_days: int = Field(365, ge=1)
+    signals_tool_requests_min_score: int = Field(1, ge=0)
     signals_collect_interval_hours: int = 6
     signals_per_topic: int = 20
     # Trending score: percentile inside each source/window, decayed by signal age.

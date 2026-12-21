@@ -15,7 +15,7 @@ import Segmented from '../components/Segmented'
 const TABS = [
   { value: 'trending', label: 'Trending', hint: 'Temas corroborados por várias fontes' },
   { value: 'rising', label: 'Em ascensão', hint: 'Repositórios que mais ganham estrelas por dia' },
-  { value: 'pains', label: 'Dores', hint: 'Feature requests abertas com mais reações' },
+  { value: 'pains', label: 'Dores', hint: 'Pedidos de feature, perguntas sem resposta e pedidos de ferramenta' },
 ]
 
 const WINDOW_OPTIONS = [
@@ -27,6 +27,17 @@ const PAIN_SORT_OPTIONS = [
   { value: 'thumbs_up', label: '👍 Votos' },
   { value: 'engagement', label: 'Engajamento' },
 ]
+
+// Where a pain comes from (value = the API's `source`) and how its count reads.
+const PAIN_SOURCES = [
+  { value: 'github_issues', label: 'GitHub Issues' },
+  { value: 'stackoverflow_unanswered', label: 'Stack Overflow sem resposta' },
+  { value: 'hackernews_ask', label: 'Ask HN' },
+  { value: 'tool_requests', label: 'Pedidos de ferramenta' },
+  { value: 'reddit', label: 'Reddit' },
+]
+
+const PAIN_UNITS = { score: 'votos', points: 'pontos' }
 
 // What a pain asks for, read from the labels of its issue (value = the API's `kind`).
 const PAIN_KINDS = [
@@ -498,16 +509,20 @@ function RisingTab({ languages }) {
 
 function PainRow({ pain }) {
   const kind = PAIN_KINDS.find((k) => k.value === pain.kind)
+  const isIssue = pain.source === 'github_issues'
+  const sourceLabel = PAIN_SOURCES.find((s) => s.value === pain.source)?.label ?? pain.source
   return (
     <div className="card p-4 hover:border-poeira hover:bg-raised transition-colors">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-1">
-          <p className="text-xs font-mono text-soft truncate">{pain.repository}</p>
+          <p className="text-xs font-mono text-soft truncate">{pain.repository ?? sourceLabel}</p>
           <ExternalTitle href={pain.url} className="block text-sm font-medium line-clamp-2">
             {pain.title}
           </ExternalTitle>
           <div className="flex items-center gap-2 flex-wrap text-xs text-soft">
-            <span>aberta {timeAgo(pain.published_at)}</span>
+            <span>
+              {isIssue ? 'aberta' : 'publicada'} {timeAgo(pain.published_at)}
+            </span>
             {kind && (
               <span
                 title={kind.hint}
@@ -524,9 +539,19 @@ function PainRow({ pain }) {
           </div>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0 font-mono tabular">
-          <span className="text-sm text-luar">👍 {fmtNumber(pain.thumbs_up)}</span>
-          <span className="text-xs text-soft">{fmtNumber(pain.reactions_total)} reações</span>
-          <span className="text-xs text-soft">{fmtNumber(pain.comments_count)} comentários</span>
+          {isIssue ? (
+            <>
+              <span className="text-sm text-luar">👍 {fmtNumber(pain.metric)}</span>
+              <span className="text-xs text-soft">{fmtNumber(pain.reactions_total)} reações</span>
+            </>
+          ) : (
+            <span className="text-sm text-luar">
+              {fmtNumber(pain.metric)} {PAIN_UNITS[pain.metric_label] ?? pain.metric_label}
+            </span>
+          )}
+          {(isIssue || pain.comments_count > 0) && (
+            <span className="text-xs text-soft">{fmtNumber(pain.comments_count)} comentários</span>
+          )}
         </div>
       </div>
     </div>
@@ -537,12 +562,19 @@ function PainsTab({ languages }) {
   const [sort, setSort] = useState('thumbs_up')
   const [language, setLanguage] = useState('')
   const [kind, setKind] = useState('')
+  const [source, setSource] = useState('')
   const [extra, setExtra] = useState([])
   const [loadingMore, setLoadingMore] = useState(false)
   const { data, loading, error, retry } = useFetch(() => {
     setExtra([])
-    return getSignalsPains(sort, language || undefined, PAGE_SIZE, 0, kind || undefined)
-  }, [sort, language, kind])
+    return getSignalsPains({
+      sort,
+      language: language || undefined,
+      source: source || undefined,
+      kind: kind || undefined,
+      limit: PAGE_SIZE,
+    })
+  }, [sort, language, source, kind])
 
   const pains = [...(data?.data ?? []), ...extra]
   const total = data?.meta?.total ?? 0
@@ -558,7 +590,14 @@ function PainsTab({ languages }) {
 
   function loadMore() {
     setLoadingMore(true)
-    getSignalsPains(sort, language || undefined, PAGE_SIZE, pains.length, kind || undefined)
+    getSignalsPains({
+      sort,
+      language: language || undefined,
+      source: source || undefined,
+      kind: kind || undefined,
+      limit: PAGE_SIZE,
+      offset: pains.length,
+    })
       .then((r) => setExtra((prev) => [...prev, ...(r?.data ?? [])]))
       .catch(() => {})
       .finally(() => setLoadingMore(false))
@@ -569,13 +608,19 @@ function PainsTab({ languages }) {
       <Toolbar
         note={
           data
-            ? `${fmtNumber(total)} dores abertas · coletado ${timeAgo(data.meta?.last_collected_at)}`
+            ? `${fmtNumber(total)} dores · coletado ${timeAgo(data.meta?.last_collected_at)}`
             : null
         }
       >
         <Segmented options={PAIN_SORT_OPTIONS} value={sort} onChange={setSort} />
         <LanguageSelect languages={languages} value={language} onChange={setLanguage} />
       </Toolbar>
+      <Segmented
+        options={[{ value: '', label: 'Todas as fontes' }, ...PAIN_SOURCES]}
+        value={source}
+        onChange={setSource}
+        label="Fonte da dor"
+      />
       <Segmented options={kindOptions} value={kind} onChange={setKind} label="Tipo de dor" />
 
       {loading ? (
@@ -585,7 +630,7 @@ function PainsTab({ languages }) {
       ) : pains.length === 0 ? (
         <EmptyState
           message="Nenhuma dor encontrada."
-          hint="As dores vêm de issues abertas no GitHub com muitas reações. Verifique se a fonte github_issues está habilitada."
+          hint="As dores vêm de issues abertas no GitHub, perguntas sem resposta no Stack Overflow, Ask HN e pedidos de ferramenta. Verifique se as fontes estão habilitadas."
         />
       ) : (
         <>

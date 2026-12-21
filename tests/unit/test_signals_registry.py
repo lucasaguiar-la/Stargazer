@@ -11,6 +11,9 @@ def _set_flags(
     monkeypatch.setattr(settings, "signals_github_enabled", github)
     monkeypatch.setattr(settings, "signals_stackoverflow_enabled", stackoverflow)
     monkeypatch.setattr(settings, "signals_reddit_enabled", reddit)
+    monkeypatch.setattr(settings, "signals_stackoverflow_unanswered_enabled", False)
+    monkeypatch.setattr(settings, "signals_hackernews_ask_enabled", False)
+    monkeypatch.setattr(settings, "signals_tool_requests_enabled", False)
 
 
 def test_only_enabled_sources_are_built(monkeypatch):
@@ -63,7 +66,10 @@ def test_hackernews_and_devto_need_no_credentials(monkeypatch):
 def test_every_source_is_listed_with_its_type(monkeypatch):
     _set_flags(monkeypatch, True, True, False, hackernews=True, devto=False)
     by_name = {s["name"]: s for s in registry.list_sources()}
-    assert set(by_name) == {"github", "github_issues", "stackoverflow", "hackernews", "devto", "reddit"}
+    assert set(by_name) == {
+        "github", "github_issues", "stackoverflow", "stackoverflow_unanswered", "hackernews",
+        "hackernews_ask", "tool_requests", "devto", "reddit",
+    }
     assert by_name["hackernews"]["type"] == "trend" and by_name["hackernews"]["enabled"]
     assert by_name["devto"]["type"] == "trend" and not by_name["devto"]["enabled"]
 
@@ -73,7 +79,9 @@ def test_github_issues_is_a_pain_source_left_out_of_topic_analytics(monkeypatch)
     sources, skipped = registry.build_enabled_sources()
     assert [s.name for s in sources] == ["github_issues"] and skipped == []
     assert sources[0].signal_type.value == "pain"
-    assert registry.non_analytics_sources() == ["github_issues"]
+    assert registry.non_analytics_sources() == [
+        "github_issues", "stackoverflow_unanswered", "hackernews_ask", "tool_requests",
+    ]
     assert "github_issues" not in registry.cumulative_sources()
 
 

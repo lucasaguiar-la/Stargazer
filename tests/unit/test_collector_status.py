@@ -43,7 +43,8 @@ def test_never_run_sources(db_session):
     assert set(entries) == {
         "github", "adzuna", "remoteok",
         "signals:github", "signals:github_issues", "signals:stackoverflow", "signals:reddit",
-        "signals:hackernews", "signals:devto",
+        "signals:hackernews", "signals:devto", "signals:stackoverflow_unanswered",
+        "signals:hackernews_ask", "signals:tool_requests",
     }
     github = entries["github"]
     assert github["status"] == "never_run" and github["last_run"] is None
@@ -103,7 +104,7 @@ def test_endpoint_keeps_last_run_as_latest_github_run(db_session):
 def test_endpoint_without_runs(db_session):
     result = collector_status(db=db_session)
     assert result["last_run"] is None and result["status"] == "never_run"
-    assert len(result["sources"]) == 9
+    assert len(result["sources"]) == 12
 
 
 def test_github_breaks_down_by_language(db_session):

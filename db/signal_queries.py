@@ -1,8 +1,8 @@
 from collections import Counter
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import Mapping, Optional, Sequence
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from db.models import SignalRecord, SignalSnapshot
@@ -60,41 +60,59 @@ def window_series(
 def list_pains(
     db: Session,
     *,
-    source: str,
+    sources: Sequence[str],
     sort: str,
-    min_reactions: int,
+    floors: Mapping[str, int],
     language: Optional[str],
     fresh_for: timedelta,
     limit: int,
     offset: int,
     kind: Optional[str] = None,
 ) -> tuple[list[SignalRecord], int, Optional[datetime], dict[str, int]]:
-    """Issues of `source` still showing up in collections.
+    """Pains of `sources` still showing up in collections.
 
     Returns (page, total, last collection, count per pain kind).
 
-    There is no open/closed state: a closed issue just stops coming back from the
-    search. So only rows seen within `fresh_for` of the source's latest collection
-    are listed. Measuring from that collection (not from now) keeps the list
-    filled while the collector is stopped.
+    There is no open/closed state: a closed issue, or a question that got answered,
+    just stops coming back from the search. So only rows seen within `fresh_for` of
+    their own source's latest collection are listed. Measuring from that collection
+    (not from now) keeps the list filled while the collector is stopped, and from
+    each source's own keeps one that is switched off from hiding the others.
 
-    `sort` is "thumbs_up" or "engagement" (reactions plus comments). `language`
-    matches the topic the issue was found under, not its tags: a label could be
-    called "go". `kind` keeps one kind of pain; the counts per kind ignore it, so a
-    filter can show how many pains each of its options has.
+    `floors` is a floor on total reactions per source (a source missing from it, or
+    at 0, has none): each source collects with its own, so one's floor must not hide
+    the items of another.
+
+    `sort` is "thumbs_up" (the source's own count: thumbs up, votes or points) or
+    "engagement" (reactions plus comments). The counts of different sources are not
+    comparable, so the order is by standing inside the source first: a source's best
+    item comes before its middle one, whatever their numbers, and only then by the
+    number. `language` matches the topic the pain was found under, not its tags: a
+    label could be called "go". `kind` keeps one kind of pain; the counts per kind
+    ignore it, so a filter can show how many pains each of its options has.
     """
-    last = db.scalar(
-        select(func.max(SignalRecord.collected_at)).where(SignalRecord.source == source)
+    lasts = dict(
+        db.execute(
+            select(SignalRecord.source, func.max(SignalRecord.collected_at))
+            .where(SignalRecord.source.in_(list(sources)))
+            .group_by(SignalRecord.source)
+        ).all()
     )
-    if last is None:
+    if not lasts:
         return [], 0, None, {}
 
     reactions = func.coalesce(SignalRecord.reactions_total, 0)
     stmt = select(SignalRecord).where(
-        SignalRecord.source == source, SignalRecord.collected_at >= last - fresh_for
+        or_(
+            *[
+                and_(SignalRecord.source == src, SignalRecord.collected_at >= last - fresh_for)
+                for src, last in lasts.items()
+            ]
+        )
     )
-    if min_reactions > 0:
-        stmt = stmt.where(reactions >= min_reactions)
+    for src, floor in floors.items():
+        if floor > 0:
+            stmt = stmt.where(or_(SignalRecord.source != src, reactions >= floor))
     if language:
         stmt = stmt.where(
             exists().where(
@@ -113,11 +131,17 @@ def list_pains(
         stmt = stmt.where(SignalRecord.pain_kind == kind)
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    order = [SignalRecord.metric.desc(), SignalRecord.id.desc()]
+    key = SignalRecord.metric
     if sort == "engagement":
-        order.insert(0, (reactions + func.coalesce(SignalRecord.comments_count, 0)).desc())
-    rows = db.scalars(stmt.order_by(*order).limit(limit).offset(offset)).all()
-    return list(rows), total, last, kinds
+        key = reactions + func.coalesce(SignalRecord.comments_count, 0)
+    standing = func.cume_dist().over(partition_by=SignalRecord.source, order_by=key).label("standing")
+    rows = db.execute(
+        stmt.add_columns(standing)
+        .order_by(standing.desc(), key.desc(), SignalRecord.metric.desc(), SignalRecord.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return [row[0] for row in rows], total, max(lasts.values()), kinds
 
 
 def theme_vocabulary(

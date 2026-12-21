@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,7 @@ from collector.signals.registry import (
     is_enabled,
     list_sources,
     non_analytics_sources,
+    pain_sources,
     sources_without_themes,
 )
 from collector.signals.sources.github_issues import GitHubIssuesSource, repository_of
@@ -99,6 +100,7 @@ def list_signals(
 def pain_signals(
     sort: PainSort = Query(PainSort.THUMBS_UP, description="thumbs_up, or engagement"),
     language: Optional[str] = Query(None, description="e.g. python"),
+    source: Optional[str] = Query(None, description="Only the pains of one source"),
     min_reactions: Optional[int] = Query(
         None, ge=0, description="Floor on total reactions (default: the collection floor)"
     ),
@@ -109,20 +111,32 @@ def pain_signals(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ) -> PainListOut:
-    """Open feature requests ordered by reactions.
+    """Pains: open feature requests, unanswered questions and requests for a tool.
 
-    `engagement` orders by reactions plus comments, among the collected issues.
-    A `min_reactions` below the collection floor adds nothing: those issues were
-    never collected. Each pain carries its `kind`, read from the labels of the
-    issue (null when they don't say), and `meta.kinds` counts the pains of each.
+    The pains of every pain source (GET /signals/sources), ordered by the source's
+    own count (`thumbs_up`: thumbs up, votes or points) or by reactions plus
+    comments (`engagement`). The counts of different sources are not comparable, so
+    each source's best comes first. `source` keeps one source.
+
+    A `min_reactions` below a source's collection floor adds nothing: those items
+    were never collected. Each pain carries its `kind` (new_tool, extension,
+    contribution or maintenance; null when nothing says), and `meta.kinds` counts
+    the pains of each.
     """
+    if source and source not in pain_sources():
+        raise HTTPException(422, f"{source!r} is not a pain source: {', '.join(pain_sources())}")
+    sources = [source] if source else pain_sources()
+    # The collection floor of GitHub issues only: the other sources have their own.
+    floors = (
+        {name: min_reactions for name in sources}
+        if min_reactions is not None
+        else {GitHubIssuesSource.name: settings.signals_github_issues_min_reactions}
+    )
     rows, total, last_collected_at, kinds = list_pains(
         db,
-        source=GitHubIssuesSource.name,
+        sources=sources,
         sort=sort.value,
-        min_reactions=(
-            settings.signals_github_issues_min_reactions if min_reactions is None else min_reactions
-        ),
+        floors=floors,
         language=language.strip() if language else None,
         kind=kind.value if kind else None,
         fresh_for=timedelta(
@@ -135,11 +149,12 @@ def pain_signals(
         data=[
             PainSignalOut(
                 source=r.source,
-                repository=repository_of(r.url),
+                repository=repository_of(r.url) if r.source == GitHubIssuesSource.name else None,
                 title=r.title,
                 url=r.url,
                 tags=list(r.tags or []),
-                thumbs_up=r.metric,
+                metric=r.metric,
+                metric_label=r.metric_label,
                 reactions_total=r.reactions_total or 0,
                 comments_count=r.comments_count or 0,
                 published_at=r.published_at,
