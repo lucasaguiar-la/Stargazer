@@ -181,9 +181,11 @@ class Settings(BaseSettings):
     signals_github_issues_min_reactions: int = Field(5, ge=0)
     # Only issues opened in the last N days (0 = any age).
     signals_github_issues_created_within_days: int = Field(365, ge=0)
-    # Cap per repository inside a language, so one popular project can't take
-    # the whole list (0 = no cap).
-    signals_github_issues_max_per_repo: int = Field(3, ge=0)
+    # Cap per organization (or user) inside a language, whatever its number of
+    # repositories, so one maintainer can't take the whole list (0 = no cap).
+    # The big-organization list of the repository source (EXCLUDE_BIG_ORGS and
+    # BLOCKED_ORGS above) also applies to the issues.
+    signals_github_issues_max_per_owner: int = Field(1, ge=0)
     # No credentials needed, so they run by default.
     signals_hackernews_enabled: bool = True
     signals_devto_enabled: bool = True

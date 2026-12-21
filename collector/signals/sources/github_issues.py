@@ -3,6 +3,7 @@ from typing import Optional, Sequence
 from urllib.parse import urlsplit
 
 from collector.github_client import GitHubClient, build_issue_search_query, parse_labels
+from collector.signals.big_orgs import blocked_owners
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
 from config.settings import settings
 
@@ -12,6 +13,11 @@ PAGE_SIZE = 100  # one search call per language; GitHub caps a page at 100
 def repository_of(issue_url: str) -> str:
     """"owner/repo" from an issue URL such as https://github.com/owner/repo/issues/1."""
     return "/".join(urlsplit(issue_url).path.strip("/").split("/")[:2])
+
+
+def owner_of(issue_url: str) -> str:
+    """Lower-case owner (organization or user) of the repository an issue URL points to."""
+    return repository_of(issue_url).split("/")[0].lower()
 
 
 def _thumbs_up(issue: dict) -> int:
@@ -38,8 +44,13 @@ class GitHubIssuesSource(SignalSource):
     `created_within_days`. A single search sorted by thumbs up feeds two
     rankings, by thumbs up and by reactions plus comments (the second is computed
     over that page, to spend one call per language on the search rate limit). The
-    selection alternates between them, so both orders are well represented, and
-    keeps at most `max_per_repo` issues of one repository.
+    selection alternates between them, so both orders are well represented.
+
+    Two filters keep it to needs that are not the product of one big maintainer:
+    issues of the repositories of big companies and AI labs (collector/signals/
+    big_orgs.py, plus `blocked_orgs`) are left out, since their feature requests
+    gather reactions from a huge user base, and at most `max_per_owner` issues of
+    one organization (or user) are kept, however many repositories it has.
     """
 
     name = "github_issues"
@@ -52,7 +63,9 @@ class GitHubIssuesSource(SignalSource):
         labels: Optional[Sequence[str]] = None,
         min_reactions: Optional[int] = None,
         created_within_days: Optional[int] = None,
-        max_per_repo: Optional[int] = None,
+        max_per_owner: Optional[int] = None,
+        exclude_big_orgs: Optional[bool] = None,
+        blocked_orgs: Optional[Sequence[str]] = None,
     ) -> None:
         self._client = client
         self._labels = parse_labels(
@@ -68,8 +81,16 @@ class GitHubIssuesSource(SignalSource):
             if created_within_days is None
             else created_within_days
         )
-        self._max_per_repo = (
-            settings.signals_github_issues_max_per_repo if max_per_repo is None else max_per_repo
+        self._max_per_owner = (
+            settings.signals_github_issues_max_per_owner
+            if max_per_owner is None
+            else max_per_owner
+        )
+        if exclude_big_orgs is None:
+            exclude_big_orgs = settings.signals_github_exclude_big_orgs
+        self._blocked_orgs = blocked_owners(
+            exclude_big_orgs,
+            settings.signals_github_blocked_orgs if blocked_orgs is None else blocked_orgs,
         )
 
     def is_configured(self) -> bool:
@@ -96,12 +117,14 @@ class GitHubIssuesSource(SignalSource):
             )
             return []
 
-        # The query already asks for open issues; bots and pull requests are dropped too.
+        # The query already asks for open issues; bots, pull requests and the issues of
+        # big organizations are dropped too.
         wanted = [
             issue for issue in items
             if issue.get("state", "open") == "open"
             and "pull_request" not in issue
             and (issue.get("user") or {}).get("type") != "Bot"
+            and owner_of(issue["html_url"]) not in self._blocked_orgs
         ]
         return [self._to_signal(issue, topic) for issue in self._select(wanted, limit)]
 
@@ -111,19 +134,19 @@ class GitHubIssuesSource(SignalSource):
             iter(sorted(issues, key=lambda i: (_engagement(i), _thumbs_up(i)), reverse=True)),
         ]
         selected: dict[str, dict] = {}
-        per_repo: Counter = Counter()
+        per_owner: Counter = Counter()
         turn = 0
         while rankings and len(selected) < limit:
             ranking = rankings[turn % len(rankings)]
             for issue in ranking:
                 url = issue["html_url"]
-                repo = repository_of(url).lower()
+                owner = owner_of(url)
                 if url in selected:
                     continue
-                if self._max_per_repo > 0 and per_repo[repo] >= self._max_per_repo:
+                if self._max_per_owner > 0 and per_owner[owner] >= self._max_per_owner:
                     continue
                 selected[url] = issue
-                per_repo[repo] += 1
+                per_owner[owner] += 1
                 turn += 1
                 break
             else:

@@ -13,7 +13,7 @@ from collector.github_client import (
 from collector.signals import pipeline
 from collector.signals.base import Signal, SignalType
 from collector.signals.sources import GitHubIssuesSource
-from collector.signals.sources.github_issues import repository_of
+from collector.signals.sources.github_issues import owner_of, repository_of
 from config.settings import Settings
 
 TODAY = date(2026, 12, 4)
@@ -36,7 +36,7 @@ def _issue(number, repo="o/r", thumbs=10, total=None, comments=0, **extra):
 def _source(items, **kwargs):
     client = MagicMock()
     client.search_issues.return_value = {"items": items}
-    kwargs.setdefault("max_per_repo", 0)
+    kwargs.setdefault("max_per_owner", 0)
     return GitHubIssuesSource(client=client, **kwargs), client
 
 
@@ -164,13 +164,41 @@ def test_selection_alternates_between_thumbs_up_and_engagement():
     assert _numbers(source.fetch_topic("go", 4)) == [1, 3, 2, 4]
 
 
-def test_one_repository_cannot_take_over_the_list():
+def test_one_owner_cannot_take_over_the_list():
     items = [_issue(i, repo="big/one", thumbs=100 - i) for i in range(1, 6)]
     items.append(_issue(9, repo="small/two", thumbs=6))
-    capped, _ = _source(items, max_per_repo=3)
+    capped, _ = _source(items, max_per_owner=3)
     assert sorted(_numbers(capped.fetch_topic("rust", 10))) == [1, 2, 3, 9]
-    uncapped, _ = _source(items, max_per_repo=0)
+    uncapped, _ = _source(items, max_per_owner=0)
     assert len(uncapped.fetch_topic("rust", 10)) == 6
+
+
+def test_the_cap_counts_every_repository_of_an_organization():
+    items = [
+        _issue(1, repo="acme/web", thumbs=50),
+        _issue(2, repo="acme/cli", thumbs=40),
+        _issue(3, repo="ACME/docs", thumbs=30),
+        _issue(4, repo="solo/tool", thumbs=20),
+    ]
+    source, _ = _source(items, max_per_owner=1)
+    assert _numbers(source.fetch_topic("go", 10)) == [1, 4]
+
+
+def test_issues_of_big_organizations_are_left_out():
+    items = [
+        _issue(1, repo="microsoft/vscode", thumbs=900),
+        _issue(2, repo="OpenAI/codex", thumbs=500),
+        _issue(3, repo="somecorp/app", thumbs=400),
+        _issue(4, repo="small/tool", thumbs=20),
+    ]
+    default, _ = _source(items)
+    assert sorted(_numbers(default.fetch_topic("go", 10))) == [3, 4]
+    blocked, _ = _source(items, blocked_orgs=["SomeCorp"])
+    assert sorted(_numbers(blocked.fetch_topic("go", 10))) == [4]
+    everything, _ = _source(items, exclude_big_orgs=False)
+    assert len(everything.fetch_topic("go", 10)) == 4
+    only_blocked, _ = _source(items, exclude_big_orgs=False, blocked_orgs=["somecorp"])
+    assert sorted(_numbers(only_blocked.fetch_topic("go", 10))) == [1, 2, 4]
 
 
 def test_empty_search_warns_with_the_query(caplog):
@@ -188,15 +216,16 @@ def test_source_passes_its_filters_to_the_search():
     )
 
 
-def test_repository_comes_from_the_issue_url():
+def test_repository_and_owner_come_from_the_issue_url():
     assert repository_of("https://github.com/owner/repo/issues/12") == "owner/repo"
+    assert owner_of("https://github.com/Owner/repo/issues/12") == "owner"
 
 
 def test_defaults_and_validation():
     cfg = Settings(_env_file=None)
     assert cfg.signals_github_issues_min_reactions == 5
     assert cfg.signals_github_issues_created_within_days == 365
-    assert cfg.signals_github_issues_max_per_repo == 3
+    assert cfg.signals_github_issues_max_per_owner == 1
     assert "feature request" in parse_labels(cfg.signals_github_issues_labels)
     with pytest.raises(ValueError):
         Settings(_env_file=None, signals_github_issues_min_reactions=-1)

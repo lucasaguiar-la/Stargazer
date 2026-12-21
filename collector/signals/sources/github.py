@@ -4,7 +4,7 @@ from typing import Callable, Iterable, Iterator, Optional, Sequence
 
 from collector.github_client import GitHubClient, build_search_query, parse_repo_topics
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
-from collector.signals.big_orgs import BIG_ORGS
+from collector.signals.big_orgs import blocked_owners
 from collector.signals.junk import junk_reason
 from collector.signals.themes import extract_themes
 from config.settings import parse_day_list, settings
@@ -100,11 +100,10 @@ class GitHubSource(SignalSource):
         )
         if exclude_big_orgs is None:
             exclude_big_orgs = settings.signals_github_exclude_big_orgs
-        self._blocked_orgs = frozenset(
-            parse_repo_topics(
-                settings.signals_github_blocked_orgs if blocked_orgs is None else blocked_orgs
-            )
-        ) | (BIG_ORGS if exclude_big_orgs else frozenset())
+        self._blocked_orgs = blocked_owners(
+            exclude_big_orgs,
+            settings.signals_github_blocked_orgs if blocked_orgs is None else blocked_orgs,
+        )
         self._exclude_forks = (
             settings.signals_github_exclude_forks if exclude_forks is None else exclude_forks
         )
