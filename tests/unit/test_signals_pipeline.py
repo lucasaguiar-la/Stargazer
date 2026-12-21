@@ -10,10 +10,11 @@ NOW = datetime(2026, 11, 20, tzinfo=timezone.utc)
 
 
 def _signal(url="https://x/1", tags=("python",), metric=1, source="github", topic="python",
-            created_at=None):
+            created_at=None, pain_kind=None):
     return Signal(
         source=source, type=SignalType.TREND, title="t", url=url,
         tags=tags, metric=metric, published_at=NOW, topic=topic, created_at=created_at,
+        pain_kind=pain_kind,
     )
 
 
@@ -46,6 +47,21 @@ def test_merge_signals_unites_tags_and_keeps_best_metric():
     first = next(s for s in merged if s.url == "https://x/1")
     assert first.tags == ("python", "cli", "go")
     assert first.metric == 50
+
+
+def test_merge_signals_keeps_a_known_pain_kind():
+    [merged] = pipeline.merge_signals([_signal(), _signal(pain_kind="extension")])
+    assert merged.pain_kind == "extension"
+    [kept] = pipeline.merge_signals([_signal(pain_kind="extension"), _signal()])
+    assert kept.pain_kind == "extension"
+
+
+def test_upsert_writes_the_pain_kind_and_takes_the_latest_reading():
+    db = MagicMock()
+    pipeline._upsert_signals(db, [_signal(pain_kind="new_tool")])
+    compiled = db.execute.call_args.args[0].compile(dialect=postgresql.dialect())
+    assert "pain_kind = excluded.pain_kind" in str(compiled)
+    assert "new_tool" in compiled.params.values()
 
 
 def test_merge_signals_keeps_a_known_creation_date():

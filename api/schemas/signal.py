@@ -40,6 +40,8 @@ class PainSignalOut(BaseModel):
     comments_count: int
     published_at: datetime  # when the issue was opened
     collected_at: datetime
+    # new_tool | extension | contribution | maintenance; null when its labels don't say.
+    kind: Optional[str] = None
 
 
 class PainListMeta(BaseModel):
@@ -47,6 +49,9 @@ class PainListMeta(BaseModel):
     limit: int
     offset: int
     last_collected_at: Optional[datetime] = None
+    # How many of the pains (before the `kind` filter) are of each kind; the ones
+    # missing from these counts have labels that don't say.
+    kinds: dict[str, int] = {}
 
 
 class PainListOut(BaseModel):

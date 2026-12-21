@@ -201,6 +201,19 @@ def test_issues_of_big_organizations_are_left_out():
     assert sorted(_numbers(only_blocked.fetch_topic("go", 10))) == [1, 2, 4]
 
 
+def test_issue_is_classified_by_its_labels():
+    def kind(*labels):
+        issue = _issue(1, labels=[{"name": name} for name in labels])
+        source, _ = _source([issue])
+        return source.fetch_topic("go", 5)[0].pain_kind
+
+    assert kind("enhancement") is None
+    assert kind("enhancement", "type: bug") == "maintenance"
+    assert kind("feature request", "good first issue") == "contribution"
+    assert kind("enhancement", "plugin") == "extension"
+    assert kind("enhancement", "out of scope") == "new_tool"
+
+
 def test_empty_search_warns_with_the_query(caplog):
     source, _ = _source([], labels=["enhancement"])
     with caplog.at_level("WARNING", logger="stargazer.signals"):

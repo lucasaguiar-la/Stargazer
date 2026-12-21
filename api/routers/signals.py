@@ -27,6 +27,7 @@ from api.schemas.signal import (
     TrendingStackDemandOut,
 )
 from collector.signals.base import SignalType
+from collector.signals.pain_kinds import PainKind
 from collector.signals.pipeline import collect_signals
 from collector.signals.registry import (
     cumulative_sources,
@@ -101,6 +102,9 @@ def pain_signals(
     min_reactions: Optional[int] = Query(
         None, ge=0, description="Floor on total reactions (default: the collection floor)"
     ),
+    kind: Optional[PainKind] = Query(
+        None, description="What the pain asks for: new_tool, extension, contribution or maintenance"
+    ),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -109,9 +113,10 @@ def pain_signals(
 
     `engagement` orders by reactions plus comments, among the collected issues.
     A `min_reactions` below the collection floor adds nothing: those issues were
-    never collected.
+    never collected. Each pain carries its `kind`, read from the labels of the
+    issue (null when they don't say), and `meta.kinds` counts the pains of each.
     """
-    rows, total, last_collected_at = list_pains(
+    rows, total, last_collected_at, kinds = list_pains(
         db,
         source=GitHubIssuesSource.name,
         sort=sort.value,
@@ -119,6 +124,7 @@ def pain_signals(
             settings.signals_github_issues_min_reactions if min_reactions is None else min_reactions
         ),
         language=language.strip() if language else None,
+        kind=kind.value if kind else None,
         fresh_for=timedelta(
             hours=PAIN_STALE_AFTER_CYCLES * settings.signals_collect_interval_hours
         ),
@@ -138,11 +144,16 @@ def pain_signals(
                 comments_count=r.comments_count or 0,
                 published_at=r.published_at,
                 collected_at=r.collected_at,
+                kind=r.pain_kind,
             )
             for r in rows
         ],
         meta=PainListMeta(
-            total=total, limit=limit, offset=offset, last_collected_at=last_collected_at
+            total=total,
+            limit=limit,
+            offset=offset,
+            last_collected_at=last_collected_at,
+            kinds={k.value: kinds.get(k.value, 0) for k in PainKind},
         ),
     )
 

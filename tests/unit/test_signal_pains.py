@@ -7,6 +7,7 @@ from api.routers.signals import (
     signal_growth,
     trending_topics,
 )
+from collector.signals.pain_kinds import PainKind
 from db.models import SignalRecord, SignalSnapshot
 
 NOW = datetime.now(timezone.utc)
@@ -14,7 +15,7 @@ TODAY = NOW.date()
 
 
 def _add(db, sid, source="github_issues", topic="python", thumbs=10, total=None, comments=0,
-         collected_at=NOW, tags=None, signal_type="pain", themes=None):
+         collected_at=NOW, tags=None, signal_type="pain", themes=None, pain_kind=None):
     issues = source == "github_issues"
     db.add(
         SignalRecord(
@@ -25,15 +26,17 @@ def _add(db, sid, source="github_issues", topic="python", thumbs=10, total=None,
             reactions_total=(thumbs if total is None else total) if issues else None,
             comments_count=comments if issues else None,
             published_at=NOW - timedelta(days=1), collected_at=collected_at,
+            pain_kind=pain_kind,
         )
     )
     db.add(SignalSnapshot(id=sid, signal_id=sid, topic=topic, snapshot_date=TODAY, metric=thumbs))
     db.commit()
 
 
-def _pains(db, sort=PainSort.THUMBS_UP, language=None, min_reactions=None, limit=50, offset=0):
+def _pains(db, sort=PainSort.THUMBS_UP, language=None, min_reactions=None, limit=50, offset=0,
+           kind=None):
     return pain_signals(
-        sort=sort, language=language, min_reactions=min_reactions,
+        sort=sort, language=language, min_reactions=min_reactions, kind=kind,
         limit=limit, offset=offset, db=db,
     )
 
@@ -69,6 +72,37 @@ def test_language_matches_the_searched_topic_not_a_label(db_session):
     _add(db_session, 1, topic="go")
     _add(db_session, 2, topic="python", tags=["python", "go"])
     assert _titles(_pains(db_session, language="Go")) == ["s1"]
+
+
+def test_pains_carry_their_kind_and_can_be_filtered_by_it(db_session):
+    _add(db_session, 1, thumbs=50, pain_kind="maintenance")
+    _add(db_session, 2, thumbs=40, pain_kind="new_tool")
+    _add(db_session, 3, thumbs=30)
+    _add(db_session, 4, thumbs=20, pain_kind="maintenance")
+    out = _pains(db_session)
+    assert [p.kind for p in out.data] == ["maintenance", "new_tool", None, "maintenance"]
+    assert _titles(_pains(db_session, kind=PainKind.MAINTENANCE)) == ["s1", "s4"]
+    assert _titles(_pains(db_session, kind=PainKind.EXTENSION)) == []
+
+
+def test_kind_counts_ignore_the_kind_filter_but_not_the_other_ones(db_session):
+    _add(db_session, 1, thumbs=50, pain_kind="maintenance")
+    _add(db_session, 2, thumbs=40, pain_kind="new_tool")
+    _add(db_session, 3, thumbs=30)
+    _add(db_session, 4, thumbs=20, pain_kind="maintenance", topic="go")
+    _add(db_session, 5, thumbs=1, total=1, pain_kind="extension")
+    zero = {"new_tool": 0, "extension": 0, "contribution": 0, "maintenance": 0}
+    assert _pains(db_session).meta.kinds == {**zero, "new_tool": 1, "maintenance": 2}
+    filtered = _pains(db_session, kind=PainKind.NEW_TOOL, language="python")
+    assert filtered.meta.total == 1
+    assert filtered.meta.kinds == {**zero, "new_tool": 1, "maintenance": 1}
+    assert _pains(db_session, min_reactions=0).meta.kinds["extension"] == 1
+
+
+def test_an_empty_database_still_lists_every_kind(db_session):
+    assert _pains(db_session).meta.kinds == {
+        "new_tool": 0, "extension": 0, "contribution": 0, "maintenance": 0,
+    }
 
 
 def test_issues_that_stopped_coming_back_are_hidden(db_session):

@@ -163,6 +163,8 @@ class SignalRecord(Base):
     # When the item was created upstream (not this row). Only GitHub repositories
     # have it, to estimate a growth speed before there are snapshots.
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # What a pain asks for (collector/signals/pain_kinds.py); NULL = not read from its labels.
+    pain_kind: Mapped[Optional[str]] = mapped_column(String(16))
     collected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

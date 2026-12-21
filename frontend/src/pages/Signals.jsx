@@ -28,6 +28,14 @@ const PAIN_SORT_OPTIONS = [
   { value: 'engagement', label: 'Engajamento' },
 ]
 
+// What a pain asks for, read from the labels of its issue (value = the API's `kind`).
+const PAIN_KINDS = [
+  { value: 'new_tool', label: 'Nova ferramenta', hint: 'Fora do escopo do projeto: alguém pode construir por fora' },
+  { value: 'extension', label: 'Extensão', hint: 'Plugin, integração ou adaptador para um projeto que já tem usuários' },
+  { value: 'contribution', label: 'Contribuição', hint: 'Os mantenedores pedem ajuda' },
+  { value: 'maintenance', label: 'Manutenção', hint: 'Bug, refatoração, desempenho, dependências ou documentação' },
+]
+
 const PAGE_SIZE = 30
 
 const AWAITING_HINT =
@@ -489,6 +497,7 @@ function RisingTab({ languages }) {
 // ── Pains ────────────────────────────────────────────────────────────────────
 
 function PainRow({ pain }) {
+  const kind = PAIN_KINDS.find((k) => k.value === pain.kind)
   return (
     <div className="card p-4 hover:border-poeira hover:bg-raised transition-colors">
       <div className="flex items-start justify-between gap-3">
@@ -499,6 +508,14 @@ function PainRow({ pain }) {
           </ExternalTitle>
           <div className="flex items-center gap-2 flex-wrap text-xs text-soft">
             <span>aberta {timeAgo(pain.published_at)}</span>
+            {kind && (
+              <span
+                title={kind.hint}
+                className="px-2 py-0.5 rounded-full border border-poeira text-luar"
+              >
+                {kind.label}
+              </span>
+            )}
             {pain.tags.slice(0, 4).map((t) => (
               <span key={t} className="px-2 py-0.5 rounded-full font-mono bg-raised border border-edge">
                 {t}
@@ -519,19 +536,29 @@ function PainRow({ pain }) {
 function PainsTab({ languages }) {
   const [sort, setSort] = useState('thumbs_up')
   const [language, setLanguage] = useState('')
+  const [kind, setKind] = useState('')
   const [extra, setExtra] = useState([])
   const [loadingMore, setLoadingMore] = useState(false)
   const { data, loading, error, retry } = useFetch(() => {
     setExtra([])
-    return getSignalsPains(sort, language || undefined, PAGE_SIZE, 0)
-  }, [sort, language])
+    return getSignalsPains(sort, language || undefined, PAGE_SIZE, 0, kind || undefined)
+  }, [sort, language, kind])
 
   const pains = [...(data?.data ?? []), ...extra]
   const total = data?.meta?.total ?? 0
+  // The counts ignore the kind filter, so each option says how many it would show.
+  const kindCounts = data?.meta?.kinds ?? {}
+  const kindOptions = [
+    { value: '', label: 'Todas' },
+    ...PAIN_KINDS.map((k) => ({
+      value: k.value,
+      label: kindCounts[k.value] != null ? `${k.label} (${fmtNumber(kindCounts[k.value])})` : k.label,
+    })),
+  ]
 
   function loadMore() {
     setLoadingMore(true)
-    getSignalsPains(sort, language || undefined, PAGE_SIZE, pains.length)
+    getSignalsPains(sort, language || undefined, PAGE_SIZE, pains.length, kind || undefined)
       .then((r) => setExtra((prev) => [...prev, ...(r?.data ?? [])]))
       .catch(() => {})
       .finally(() => setLoadingMore(false))
@@ -549,6 +576,7 @@ function PainsTab({ languages }) {
         <Segmented options={PAIN_SORT_OPTIONS} value={sort} onChange={setSort} />
         <LanguageSelect languages={languages} value={language} onChange={setLanguage} />
       </Toolbar>
+      <Segmented options={kindOptions} value={kind} onChange={setKind} label="Tipo de dor" />
 
       {loading ? (
         <Loading />

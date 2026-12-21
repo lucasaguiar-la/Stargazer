@@ -48,6 +48,9 @@ class Signal:
     # When the item was created upstream. Only needed by cumulative metrics, to
     # estimate a growth speed before there are snapshots (GitHub repositories).
     created_at: Optional[datetime] = None
+    # What a pain asks for ("new_tool", "extension", "contribution", "maintenance",
+    # see collector/signals/pain_kinds.py); None when unknown or not a pain.
+    pain_kind: Optional[str] = None
 
     def __post_init__(self) -> None:
         if self.published_at.tzinfo is None:

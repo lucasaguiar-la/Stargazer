@@ -67,8 +67,11 @@ def list_pains(
     fresh_for: timedelta,
     limit: int,
     offset: int,
-) -> tuple[list[SignalRecord], int, Optional[datetime]]:
-    """Issues of `source` still showing up in collections: (page, total, last collection).
+    kind: Optional[str] = None,
+) -> tuple[list[SignalRecord], int, Optional[datetime], dict[str, int]]:
+    """Issues of `source` still showing up in collections.
+
+    Returns (page, total, last collection, count per pain kind).
 
     There is no open/closed state: a closed issue just stops coming back from the
     search. So only rows seen within `fresh_for` of the source's latest collection
@@ -77,13 +80,14 @@ def list_pains(
 
     `sort` is "thumbs_up" or "engagement" (reactions plus comments). `language`
     matches the topic the issue was found under, not its tags: a label could be
-    called "go".
+    called "go". `kind` keeps one kind of pain; the counts per kind ignore it, so a
+    filter can show how many pains each of its options has.
     """
     last = db.scalar(
         select(func.max(SignalRecord.collected_at)).where(SignalRecord.source == source)
     )
     if last is None:
-        return [], 0, None
+        return [], 0, None, {}
 
     reactions = func.coalesce(SignalRecord.reactions_total, 0)
     stmt = select(SignalRecord).where(
@@ -99,12 +103,21 @@ def list_pains(
             )
         )
 
+    base = stmt.subquery()
+    kinds = {
+        k: n
+        for k, n in db.execute(select(base.c.pain_kind, func.count()).group_by(base.c.pain_kind))
+        if k is not None
+    }
+    if kind:
+        stmt = stmt.where(SignalRecord.pain_kind == kind)
+
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     order = [SignalRecord.metric.desc(), SignalRecord.id.desc()]
     if sort == "engagement":
         order.insert(0, (reactions + func.coalesce(SignalRecord.comments_count, 0)).desc())
     rows = db.scalars(stmt.order_by(*order).limit(limit).offset(offset)).all()
-    return list(rows), total, last
+    return list(rows), total, last, kinds
 
 
 def theme_vocabulary(

@@ -80,5 +80,5 @@ export const getSignalsTrending = (
 export const getSignalsRising = (topic, windowDays = 7, limit = 30) =>
   request('/signals/rising', { topic, window_days: windowDays, limit })
 
-export const getSignalsPains = (sort = 'thumbs_up', language, limit = 30, offset = 0) =>
-  request('/signals/pains', { sort, language, limit, offset })
+export const getSignalsPains = (sort = 'thumbs_up', language, limit = 30, offset = 0, kind) =>
+  request('/signals/pains', { sort, language, limit, offset, kind })

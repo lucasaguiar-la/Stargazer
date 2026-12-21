@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from collector.github_client import GitHubClient, build_issue_search_query, parse_labels
 from collector.signals.big_orgs import blocked_owners
+from collector.signals.pain_kinds import classify_pain
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
 from config.settings import settings
 
@@ -51,6 +52,8 @@ class GitHubIssuesSource(SignalSource):
     big_orgs.py, plus `blocked_orgs`) are left out, since their feature requests
     gather reactions from a huge user base, and at most `max_per_owner` issues of
     one organization (or user) are kept, however many repositories it has.
+
+    Each issue is classified by its labels (collector/signals/pain_kinds.py).
     """
 
     name = "github_issues"
@@ -155,6 +158,7 @@ class GitHubIssuesSource(SignalSource):
 
     def _to_signal(self, issue: dict, topic: str) -> Signal:
         labels = [label["name"] for label in issue.get("labels") or []]
+        kind = classify_pain(labels)
         return Signal(
             source=self.name,
             type=self.signal_type,
@@ -168,4 +172,5 @@ class GitHubIssuesSource(SignalSource):
             topic=topic,
             # Creation, not last update: comments move `updated_at` all the time.
             published_at=from_iso(issue["created_at"]),
+            pain_kind=kind.value if kind else None,
         )
