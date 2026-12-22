@@ -94,6 +94,13 @@ class Settings(BaseSettings):
     # within the last N days.
     free_space_cache_hours: int = Field(24, ge=0)
     free_space_active_days: int = Field(365, ge=1)
+    # After each signals collection the collector checks the free space of the keyword
+    # behind each of the `free_space_pains_top` main pains (collector/pain_free_space.py).
+    # A check the cache can't answer costs two GitHub searches, so at most
+    # `free_space_max_checks_per_cycle` are made per cycle (0 = only reuse stored ones).
+    free_space_pains_enabled: bool = True
+    free_space_pains_top: int = Field(30, ge=1)
+    free_space_max_checks_per_cycle: int = Field(10, ge=0)
 
     # Gemini AI (optional)
     ai_enabled: bool = False

@@ -507,6 +507,36 @@ function RisingTab({ languages }) {
 
 // ── Pains ────────────────────────────────────────────────────────────────────
 
+// How crowded the pain's keyword is on GitHub (collector/pain_free_space.py).
+function FreeSpaceLine({ space }) {
+  const top = space.top_active
+  const checked = new Date(space.checked_at).toLocaleDateString('pt-BR')
+  return (
+    <p
+      className="text-xs text-soft"
+      title={`Busca no GitHub em ${checked}: repositórios que citam a palavra no nome, na descrição ou nos tópicos. É uma estimativa.`}
+    >
+      Espaço livre · <span className="font-mono">{space.keyword}</span>:{' '}
+      {space.total_repos === 0 ? (
+        'nenhum repositório'
+      ) : (
+        <>
+          {fmtNumber(space.total_repos)} repositórios, {fmtNumber(space.active_repos)} ativos
+          {top && (
+            <>
+              {' '}· maior ativo:{' '}
+              <ExternalTitle href={top.url} className="font-mono underline">
+                {top.full_name}
+              </ExternalTitle>{' '}
+              ★ {fmtNumber(top.stars)}
+            </>
+          )}
+        </>
+      )}
+    </p>
+  )
+}
+
 function PainRow({ pain }) {
   const kind = PAIN_KINDS.find((k) => k.value === pain.kind)
   const isIssue = pain.source === 'github_issues'
@@ -537,6 +567,7 @@ function PainRow({ pain }) {
               </span>
             ))}
           </div>
+          {pain.free_space && <FreeSpaceLine space={pain.free_space} />}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0 font-mono tabular">
           {isIssue ? (

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from api.dependencies import get_db
 from api.schemas.signal import (
     PainListMeta,
+    PainFreeSpaceOut,
     PainListOut,
     PainSignalOut,
     RisingOut,
@@ -26,6 +27,7 @@ from api.schemas.signal import (
     TrendingOut,
     TrendingStackDemandOut,
 )
+from collector.free_space import result_from_row
 from collector.signals.base import SignalType
 from collector.signals.pain_kinds import PainKind
 from collector.signals.pipeline import collect_signals
@@ -47,12 +49,14 @@ from core.signal_velocity import ESTIMATED, growth_speed
 from core.title_dedup import near_duplicates
 from db.market_queries import latest_readings
 from db.models import SignalRecord, SignalSnapshot
-from db.signal_queries import list_pains, window_series
+from db.signal_queries import (
+    PAIN_STALE_AFTER_CYCLES,
+    latest_keyword_checks,
+    list_pains,
+    window_series,
+)
 
 router = APIRouter(prefix="/signals", tags=["signals"])
-
-# A pain not seen for this many collection cycles is taken as closed (or no longer relevant).
-PAIN_STALE_AFTER_CYCLES = 3
 
 
 class PainSort(str, Enum):
@@ -122,6 +126,11 @@ def pain_signals(
     were never collected. Each pain carries its `kind` (new_tool, extension,
     contribution or maintenance; null when nothing says), and `meta.kinds` counts
     the pains of each.
+
+    The main pains also carry `free_space`: how many repositories on GitHub already
+    cover the keyword the pain talks about, and the biggest one (checked by the
+    collector after each cycle, see collector/pain_free_space.py). It is null for a
+    pain without a known keyword or not checked yet.
     """
     if source and source not in pain_sources():
         raise HTTPException(422, f"{source!r} is not a pain source: {', '.join(pain_sources())}")
@@ -145,6 +154,9 @@ def pain_signals(
         limit=limit,
         offset=offset,
     )
+    checks = latest_keyword_checks(
+        db, sorted({r.free_space_keyword for r in rows if r.free_space_keyword})
+    )
     return PainListOut(
         data=[
             PainSignalOut(
@@ -160,6 +172,11 @@ def pain_signals(
                 published_at=r.published_at,
                 collected_at=r.collected_at,
                 kind=r.pain_kind,
+                free_space=(
+                    PainFreeSpaceOut.model_validate(result_from_row(checks[r.free_space_keyword]))
+                    if r.free_space_keyword in checks
+                    else None
+                ),
             )
             for r in rows
         ],

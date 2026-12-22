@@ -5,7 +5,10 @@ from typing import Mapping, Optional, Sequence
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from db.models import SignalRecord, SignalSnapshot
+from db.models import KeywordCheck, SignalRecord, SignalSnapshot
+
+# A pain not seen for this many collection cycles is taken as closed (or no longer relevant).
+PAIN_STALE_AFTER_CYCLES = 3
 
 
 def window_series(
@@ -142,6 +145,18 @@ def list_pains(
         .offset(offset)
     ).all()
     return [row[0] for row in rows], total, max(lasts.values()), kinds
+
+
+def latest_keyword_checks(db: Session, keywords: Sequence[str]) -> dict[str, KeywordCheck]:
+    """The newest stored free-space check of each keyword that has one."""
+    if not keywords:
+        return {}
+    rows = db.scalars(
+        select(KeywordCheck)
+        .where(KeywordCheck.keyword.in_(list(keywords)))
+        .order_by(KeywordCheck.checked_at, KeywordCheck.id)
+    )
+    return {row.keyword: row for row in rows}  # oldest first: the newest overwrites
 
 
 def theme_vocabulary(

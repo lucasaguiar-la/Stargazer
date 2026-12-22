@@ -3,6 +3,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.schemas.free_space import CompetitorOut
+
 
 class SignalOut(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
@@ -29,6 +31,20 @@ class SignalListOut(BaseModel):
     meta: SignalListMeta
 
 
+class PainFreeSpaceOut(BaseModel):
+    """What was found on GitHub for the keyword of a pain (the newest stored check)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    keyword: str
+    checked_at: datetime
+    active_days: int  # "active" = not archived and pushed within this many days
+    total_repos: int
+    active_repos: int
+    top: Optional[CompetitorOut] = None  # most starred, active or not
+    top_active: Optional[CompetitorOut] = None
+
+
 class PainSignalOut(BaseModel):
     source: str
     repository: Optional[str] = None  # "owner/repo", only for GitHub issues
@@ -43,6 +59,8 @@ class PainSignalOut(BaseModel):
     collected_at: datetime
     # new_tool | extension | contribution | maintenance; null when its labels don't say.
     kind: Optional[str] = None
+    # How crowded the pain's keyword is on GitHub; null until it is checked (main pains only).
+    free_space: Optional[PainFreeSpaceOut] = None
 
 
 class PainListMeta(BaseModel):

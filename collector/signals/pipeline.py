@@ -195,5 +195,26 @@ def collect_signals(
     return results
 
 
+def link_pain_free_space() -> Optional[dict]:
+    """Check the free space of the main pains once the collection is done.
+
+    It runs after the sources, which is when the pains are freshest, and never
+    raises: a failure here must not hide what the collection brought.
+    """
+    from collector.pain_free_space import link_pains_to_free_space
+
+    db: Session = SessionLocal()
+    try:
+        return link_pains_to_free_space(db)
+    except Exception as exc:
+        db.rollback()
+        logger.warning("Linking the main pains to free space failed: %s", exc)
+        return None
+    finally:
+        db.close()
+
+
 def run_full_signal_collection() -> list[dict]:
-    return collect_signals()
+    results = collect_signals()
+    link_pain_free_space()
+    return results

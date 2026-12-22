@@ -97,6 +97,32 @@ def result_from_row(row: KeywordCheck) -> FreeSpaceResult:
     return _from_row(row, cached=False)
 
 
+def stored_check(
+    db: Session, keyword: str, *, now: Optional[datetime] = None
+) -> Optional[FreeSpaceResult]:
+    """The stored check of a keyword if it can still answer (`cached=True`), else None.
+
+    It can answer while it is younger than FREE_SPACE_CACHE_HOURS and was made with the
+    current definition of "active". Never touches GitHub, so callers with a budget of
+    searches can tell which keywords are free to read.
+    """
+    keyword = normalize_keyword(keyword)
+    now = now or datetime.now(timezone.utc)
+    last = db.scalar(
+        select(KeywordCheck)
+        .where(KeywordCheck.keyword == keyword)
+        .order_by(KeywordCheck.checked_at.desc())
+        .limit(1)
+    )
+    if (
+        last is not None
+        and last.active_days == settings.free_space_active_days
+        and now - _aware(last.checked_at) < timedelta(hours=settings.free_space_cache_hours)
+    ):
+        return _from_row(last, cached=True)
+    return None
+
+
 def check_free_space(
     db: Session,
     keyword: str,
@@ -116,19 +142,10 @@ def check_free_space(
     now = now or datetime.now(timezone.utc)
     active_days = settings.free_space_active_days
 
-    last = db.scalar(
-        select(KeywordCheck)
-        .where(KeywordCheck.keyword == keyword)
-        .order_by(KeywordCheck.checked_at.desc())
-        .limit(1)
-    )
-    if (
-        last is not None
-        and not refresh
-        and last.active_days == active_days
-        and now - _aware(last.checked_at) < timedelta(hours=settings.free_space_cache_hours)
-    ):
-        return _from_row(last, cached=True)
+    if not refresh:
+        stored = stored_check(db, keyword, now=now)
+        if stored is not None:
+            return stored
 
     client = client or GitHubClient()
     everything = client.search_repositories_by_query(build_keyword_query(keyword))
