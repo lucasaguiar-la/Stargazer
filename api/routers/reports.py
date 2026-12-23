@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from api.dependencies import get_db
 from api.schemas.report import ReportGenerateRequest, ReportOut, TrendingOut
+from api.security import require_admin
 from collector.report_generator import generate_report, run_monthly_reports, run_weekly_reports
 from db.models import Report, RepositorySnapshot, Repository
 
@@ -120,8 +121,10 @@ def get_monthly_report(
     return ReportOut.model_validate(report)
 
 
-@router.post("/generate", status_code=201)
+@router.post("/generate", status_code=201, dependencies=[Depends(require_admin)])
 def trigger_report_generation(payload: ReportGenerateRequest):
+    """Generate a report now. Needs the `X-Admin-Token` header: the scheduler already
+    writes them every week and month, and generating one for every language is heavy."""
     if payload.all_languages:
         if payload.report_type == "weekly":
             run_weekly_reports()

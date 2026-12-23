@@ -8,6 +8,7 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_db
+from api.security import require_admin
 from api.schemas.signal import (
     PainListMeta,
     PainFreeSpaceOut,
@@ -518,7 +519,10 @@ def rising_signals(
     )
 
 
-@router.post("/collect")
+@router.post("/collect", dependencies=[Depends(require_admin)])
 def collect_now() -> dict:
-    """Run the enabled sources right now and return the per-source result."""
+    """Run the enabled sources right now and return the per-source result.
+
+    Needs the `X-Admin-Token` header: a collection spends the GitHub and Stack Exchange
+    quotas and holds the request until every source is done."""
     return {"data": collect_signals()}

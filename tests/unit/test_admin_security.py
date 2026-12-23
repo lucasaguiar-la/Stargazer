@@ -135,3 +135,45 @@ def test_a_short_admin_token_is_refused_at_startup():
         Settings(_env_file=None, admin_token="short")
     assert Settings(_env_file=None, admin_token="x" * 24).admin_token == "x" * 24
     assert Settings(_env_file=None).admin_token == ""
+
+
+# --- the routes that need it -------------------------------------------------
+
+def _routes_needing_a_token():
+    from api.main import app
+
+    return {
+        (method, route.path)
+        for route in app.routes
+        if hasattr(route, "dependant") and require_admin in [d.call for d in route.dependant.dependencies]
+        for method in route.methods
+    }
+
+
+def test_every_route_that_changes_something_or_spends_quota_needs_the_token():
+    from api.main import app
+
+    # POST is the only writing method CORS lets through (api/main.py): if one is
+    # added without `require_admin`, anyone who reaches the API can call it.
+    posts = {
+        route.path
+        for route in app.routes
+        if hasattr(route, "methods") and "POST" in route.methods
+    }
+    needing = {path for method, path in _routes_needing_a_token() if method == "POST"}
+    assert posts == {"/reports/generate", "/signals/collect", "/signals/free-space"}
+    assert posts <= needing
+
+
+def test_the_session_check_is_admin_only_and_reads_nothing():
+    needing = _routes_needing_a_token()
+    assert ("GET", "/admin/session") in needing
+    from api.routers.admin import admin_session
+
+    assert admin_session() == {"admin": True}
+
+
+def test_reading_endpoints_stay_open():
+    needing = {path for _, path in _routes_needing_a_token()}
+    for path in ("/signals/pains", "/signals/trending", "/reports/weekly", "/collector/status"):
+        assert path not in needing

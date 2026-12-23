@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { setAdminToken, useAdmin } from '../admin'
 import {
   generateReport,
   getLanguages,
@@ -16,6 +17,12 @@ const TYPE_OPTIONS = [
   { value: 'monthly', label: 'Mensal' },
 ]
 
+const GENERATE_ERRORS = {
+  401: 'O token de admin não vale mais. Entre de novo pelo rodapé.',
+  429: 'Muitas tentativas. Tente de novo em alguns minutos.',
+  503: 'O modo admin está desligado neste servidor.',
+}
+
 const SECTIONS = [
   { key: 'top_by_stars', title: 'Top por estrelas' },
   { key: 'top_by_engagement', title: 'Top por engajamento' },
@@ -30,6 +37,8 @@ export default function Reports() {
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(true)
   const [generating, setGenerating] = useState(false)
+  const [generateError, setGenerateError] = useState('')
+  const admin = useAdmin()
 
   useEffect(() => {
     getLanguages().then((r) => setLanguages(r?.data ?? []))
@@ -50,8 +59,14 @@ export default function Reports() {
 
   function handleGenerate() {
     setGenerating(true)
+    setGenerateError('')
     generateReport(reportType, language || undefined)
       .then(fetchReport)
+      .catch((err) => {
+        // The token is checked again by the server: a changed one ends the admin mode.
+        if (err.status === 401 || err.status === 503) setAdminToken(null)
+        setGenerateError(GENERATE_ERRORS[err.status] ?? 'Não foi possível gerar o relatório.')
+      })
       .finally(() => setGenerating(false))
   }
 
@@ -75,7 +90,19 @@ export default function Reports() {
             </option>
           ))}
         </select>
+        {admin && (
+          <button onClick={handleGenerate} disabled={generating} className="btn-secondary">
+            {generating && <Spinner size="sm" />}
+            Gerar agora
+          </button>
+        )}
       </PageHeader>
+
+      {generateError && (
+        <p role="alert" className="text-sm text-down">
+          {generateError}
+        </p>
+      )}
 
       {/* Content */}
       {loading ? (
@@ -83,22 +110,12 @@ export default function Reports() {
           <Spinner size="lg" />
         </div>
       ) : !content ? (
-        <div className="space-y-4">
-          <EmptyState
-            message="Nenhum relatório gerado ainda."
-            hint="Relatórios são gerados automaticamente às segundas-feiras (semanal) e no dia 1 de cada mês (mensal). Você também pode gerar um agora."
-          />
-          <div className="flex justify-center">
-            <button
-              onClick={handleGenerate}
-              disabled={generating}
-              className="btn-primary"
-            >
-              {generating && <Spinner size="sm" />}
-              Gerar relatório agora
-            </button>
-          </div>
-        </div>
+        <EmptyState
+          message="Nenhum relatório gerado ainda."
+          hint={`Relatórios são gerados automaticamente às segundas-feiras (semanal) e no dia 1 de cada mês (mensal).${
+            admin ? ' Como admin, você pode gerar um agora.' : ''
+          }`}
+        />
       ) : (
         <div className="space-y-8">
           <div className="flex flex-wrap gap-4 text-xs text-soft">

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from api.routers import (
+    admin,
     collector,
     free_space,
     languages,
@@ -43,6 +44,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(admin.router)
 app.include_router(languages.router)
 app.include_router(market.router)
 app.include_router(repositories.router)

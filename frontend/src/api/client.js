@@ -1,3 +1,5 @@
+import { getAdminToken } from '../admin'
+
 const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
 async function request(path, params = {}) {
@@ -13,15 +15,33 @@ async function request(path, params = {}) {
   return res.json()
 }
 
+// An API error that keeps the status, so a caller can tell a wrong token (401) from a limit (429).
+export class ApiError extends Error {
+  constructor(status, path) {
+    super(`API error ${status}: ${path}`)
+    this.status = status
+  }
+}
+
+const adminHeaders = (token) => (token ? { 'X-Admin-Token': token } : {})
+
+// For the endpoints that need the admin token (api/security.py).
 async function requestPost(path, body = {}) {
   const url = new URL(BASE + path, window.location.origin)
   const res = await fetch(url.toString(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...adminHeaders(getAdminToken()) },
     body: JSON.stringify(body),
   })
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`)
+  if (!res.ok) throw new ApiError(res.status, path)
   return res.json()
+}
+
+// Asks the server whether a token is the admin token; resolves if it is, rejects with an ApiError.
+export async function checkAdminToken(token) {
+  const url = new URL(BASE + '/admin/session', window.location.origin)
+  const res = await fetch(url.toString(), { headers: adminHeaders(token) })
+  if (!res.ok) throw new ApiError(res.status, '/admin/session')
 }
 
 export const getLanguages = () =>
