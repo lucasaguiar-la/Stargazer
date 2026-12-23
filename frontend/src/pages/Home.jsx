@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { getCollectorStatus, getLanguages, getSignalsTrending } from '../api/client'
 import LanguagePreview from '../components/landing/LanguagePreview'
 import StarMap from '../components/landing/StarMap'
+import ThemeList from '../components/radar/ThemeList'
 import SourceStatusPanel, { failingSources } from '../components/SourceStatusPanel'
 import StarMark from '../components/StarMark'
 import { REPO_URL } from '../links'
@@ -49,37 +50,11 @@ function TrendingTopics({ topics }) {
     <div>
       <div className="flex items-center justify-between mb-3">
         <h3 className="label">Temas em alta esta semana</h3>
-        <Link to="/signals" className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
-          Ver todos →
+        <Link to="/radar" className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
+          Ver o radar →
         </Link>
       </div>
-      <ol className="card divide-y divide-edge px-4 sm:px-6">
-        {topics.map((topic, i) => {
-          // Best-scoring source's top signal, as an example of what drives the topic.
-          const lead = [...topic.sources].sort((a, b) => b.score - a.score)[0]
-          const score = Math.round(topic.score * 100)
-          return (
-            <li key={topic.theme}>
-              <Link to="/signals?tab=trending" className="flex items-center gap-3 sm:gap-4 py-4 group">
-                <span className="font-mono text-sm text-soft w-6 shrink-0">{String(i + 1).padStart(2, '0')}</span>
-                <span className="px-2.5 py-0.5 rounded-full font-mono text-xs bg-raised text-luar border border-edge shrink-0">
-                  {topic.theme}
-                </span>
-                <span className="flex-1 min-w-0 truncate text-sm text-soft group-hover:text-luar transition-colors">
-                  {lead ? `${lead.source} · ${lead.top_signal.title}` : '—'}
-                </span>
-                <span className="hidden md:inline font-mono text-xs text-soft shrink-0">
-                  {topic.source_count} {topic.source_count === 1 ? 'fonte' : 'fontes'}
-                </span>
-                <span className="hidden sm:block h-1 w-16 bg-raised rounded-full overflow-hidden shrink-0">
-                  <span className={`block h-full rounded-full ${i === 0 ? 'bg-luar' : 'bg-poeira'}`} style={{ width: `${score}%` }} />
-                </span>
-                <span className="font-mono text-sm text-luar tabular w-7 text-right shrink-0">{score}</span>
-              </Link>
-            </li>
-          )
-        })}
-      </ol>
+      <ThemeList topics={topics} />
     </div>
   )
 }
@@ -151,21 +126,21 @@ export default function Home() {
       {/* Hero */}
       <section className="flex flex-col lg:flex-row gap-10 lg:gap-14 lg:items-center pt-4 sm:pt-10">
         <div className="flex-1 min-w-0 space-y-7">
-          <p className="label">Radar de repositórios e tendências</p>
+          <p className="label">Radar semanal de repositórios e tendências</p>
           <h1 className="font-display font-bold text-[42px] sm:text-6xl xl:text-7xl leading-none tracking-[-0.03em] text-luar">
             O céu do código aberto, mapeado.
           </h1>
           <p className="text-lg text-soft leading-relaxed max-w-xl">
-            Rankings, tendências e dores da comunidade dev, vindos do GitHub, Hacker News, dev.to, Stack Overflow e
-            vagas, num só radar. Veja o que está em alta e onde você está nesse mapa.
+            O que subiu na semana, em que há dor sem concorrência e quem lidera cada linguagem, vindos do GitHub,
+            Hacker News, dev.to, Stack Overflow e vagas, num só radar.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link to="/signals" className="btn-primary !text-base !px-7 !min-h-[52px]">
-              Abrir o radar
+            <Link to="/radar" className="btn-primary !text-base !px-7 !min-h-[52px]">
+              Abrir o radar da semana
             </Link>
-            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="btn-secondary !text-base !px-6 !min-h-[52px]">
-              Ver no GitHub
-            </a>
+            <Link to="/explorar" className="btn-secondary !text-base !px-6 !min-h-[52px]">
+              Explorar rankings
+            </Link>
           </div>
         </div>
         <div className="flex-1 min-w-0 flex justify-center">
@@ -197,16 +172,16 @@ export default function Home() {
       {/* Radar */}
       <section id="radar" className="scroll-mt-20 space-y-10">
         <div className="max-w-2xl space-y-3.5">
-          <h2 className={TITLE}>Tudo o que está subindo, num lugar só.</h2>
+          <h2 className={TITLE}>O radar da semana, num lugar só.</h2>
           <p className="text-lg text-soft leading-relaxed">
             Em vez de abrir quatro abas e comparar de cabeça, o radar junta os sinais da comunidade e mostra o que se
-            repete.
+            repete: os temas em alta, os repositórios que sobem mais rápido e as dores com pouca concorrência.
           </p>
         </div>
         <div className="grid md:grid-cols-3 gap-5">
           <Feature
-            to="/signals"
-            title="Radar de tendências"
+            to="/signals?tab=trending"
+            title="Temas em alta"
             footer="github · hn · dev.to · stack overflow"
             icon={<><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="5" /><path d="M14 14L23 7" /></>}
           >
@@ -214,23 +189,27 @@ export default function Home() {
             de um único feed.
           </Feature>
           <Feature
-            to="#linguagens"
-            title="Ranking por linguagem"
-            footer={languageNames.length > 0 ? languageNames.join(' · ') : 'por linguagem'}
+            to="/signals?tab=rising"
+            title="Em ascensão"
+            footer="estrelas por dia"
             icon={<path d="M5 24V15M11 24V8M17 24V18M23 24V4" />}
           >
-            Repositórios, estrelas e métricas organizados por linguagem. Filtre pela sua stack e veja quem lidera e quem
-            está acelerando.
+            Repositórios que mais ganham estrelas por dia, antes de ficarem famosos. Veja quem está acelerando agora.
           </Feature>
           <Feature
             to="/signals?tab=pains"
-            title="Vagas e dores"
-            footer="vagas · dores da comunidade"
+            title="Dores com espaço livre"
+            footer="issues · perguntas · pedidos de ferramenta"
             icon={<><rect x="4" y="9" width="20" height="14" rx="2" /><path d="M10 9V6h8v3" /></>}
           >
-            O que as empresas pedem nas vagas e do que a comunidade reclama. Problemas reais viram sinal para o seu
-            próximo projeto.
+            Do que a comunidade reclama e quanto o GitHub já cobre o assunto. Problemas reais, com pouca concorrência,
+            viram sinal para o seu próximo projeto.
           </Feature>
+        </div>
+        <div>
+          <Link to="/radar" className="btn-primary">
+            Abrir o radar da semana
+          </Link>
         </div>
         {trending.length > 0 && <TrendingTopics topics={trending} />}
       </section>
@@ -242,6 +221,9 @@ export default function Home() {
           <p className="text-lg text-soft leading-relaxed">
             Escolha uma linguagem e veja os repositórios que lideram, os que estão acelerando e a direção de cada um.
           </p>
+          <Link to="/explorar" className="btn-secondary">
+            Explorar rankings, trending e relatórios
+          </Link>
         </div>
         <div className="min-w-0">
           <LanguagePreview languages={languages} loading={loading} />

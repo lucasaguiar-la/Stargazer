@@ -6,6 +6,7 @@ import StarsDelta from '../components/StarsDelta'
 import HistoryChart from '../components/HistoryChart'
 import Spinner from '../components/Spinner'
 import Segmented from '../components/Segmented'
+import { exploreUrl } from '../links'
 
 function MetricCard({ label, value, muted = false }) {
   return (
@@ -84,7 +85,7 @@ export default function RepoDetail() {
           <>
             <span className="text-edge">›</span>
             <Link
-              to={`/ranking/${repo.language.toLowerCase()}`}
+              to={exploreUrl('ranking', repo.language)}
               className="hover:text-luar transition-colors"
             >
               {repo.language}

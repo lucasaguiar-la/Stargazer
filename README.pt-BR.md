@@ -30,8 +30,8 @@ O que está planejado: filtros que ignoram repositórios já conhecidos, detecç
 
 - Coleta os principais repositórios por linguagem pela API do GitHub (Python, JavaScript, TypeScript, Go, Rust, Java, C++, C#, Kotlin e Swift são suportadas; o conjunto padrão é configurável).
 - Guarda um snapshot diário de estrelas, forks, issues abertas e um engagement score, para você ver como cada repositório muda ao longo do tempo.
-- Ranking por linguagem, ordenado por estrelas, engajamento ou crescimento.
-- Trending: os repositórios que mais ganharam estrelas nos últimos 7 ou 30 dias.
+- Uma página de radar semanal (`/radar`): os temas em alta, os repositórios que sobem mais rápido e as dores com menos concorrência no GitHub, cada seção com um link para a lista completa (`/signals`). A página inicial é construída em torno dela.
+- Uma página Explorar (`/explorar`) reúne as visões dos repositórios: ranking por linguagem, ordenado por estrelas, engajamento ou crescimento, trending (os repositórios que mais ganharam estrelas nos últimos 7 ou 30 dias) e os relatórios. Os endereços antigos `/ranking/<linguagem>`, `/trending` e `/reports` redirecionam para ela.
 - Busca por nome ou descrição, com filtro de linguagem.
 - Página do repositório com gráfico do histórico de estrelas.
 - Relatórios semanais e mensais por linguagem, que também podem ser gerados sob demanda pela interface.
@@ -300,7 +300,7 @@ stargazer/
 │   ├── src/
 │   │   ├── api/          # client.js: funções fetch para a API
 │   │   ├── components/   # Navbar, RepoCard, HistoryChart, badges...
-│   │   └── pages/        # Home, Ranking, Trending, Reports, RepoDetail, Search
+│   │   └── pages/        # Home, Radar, Explorar (Ranking, Trending, Reports), Signals, RepoDetail, Search
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── brand/                # Cabeçalho do README, imagens para redes e logos para impressão
@@ -320,7 +320,7 @@ stargazer/
 - **Fase 2 (concluída):** adaptadores de fonte, tabela `signals` com histórico, normalização de pontuação, a regra "em alta em pelo menos duas fontes" e a demanda de mercado por stack já estão prontos. Os filtros de repositórios em ascensão da fonte GitHub estão todos prontos (data, faixa de estrelas, fork, arquivado, topic, lixo, licença, README e grandes organizações).
 - **Fase 3:** detecção de dores. IA rotulando sinais em lote durante a coleta, refinando os temas que as heurísticas já dão em vez de começar do zero, e medida contra o conjunto de regressão de temas (`tests/fixtures/theme_signals.json`). Extração do perfil do currículo e geração de ideias com validação. Um provedor de LLM falso para testes e um conjunto de avaliação.
 - **Próximo passo (proteção dos POSTs):** aplicar `require_admin` (`api/security.py`) em `POST /signals/collect` e `POST /reports/generate`, uma linha por rota. O botão de gerar relatório do frontend chama `/reports/generate` sem token e quebraria, e o frontend público não pode carregar um token de admin: ou o botão some do site público, ou vira um modo admin à parte. Decidir isso antes de proteger a rota.
-- **Fase 4:** salvar e acompanhar ideias, exportar esqueleto de README e de issues, mapa de demanda contra oferta por tema, e uma nova home construída em torno do radar da semana.
+- **Fase 4:** salvar e acompanhar ideias, exportar esqueleto de README e de issues, e mapa de demanda contra oferta por tema. A home construída em torno do radar da semana já está pronta.
 
 ---
 

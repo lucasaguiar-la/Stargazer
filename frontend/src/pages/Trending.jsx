@@ -11,6 +11,7 @@ const DAYS_OPTIONS = [
   { value: 30, label: '30 dias' },
 ]
 
+// A tab of Explorar: repositories gaining the most stars.
 export default function Trending() {
   const [days, setDays] = useState(7)
   const [language, setLanguage] = useState('')
@@ -33,7 +34,7 @@ export default function Trending() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Trending" hint="Repositórios com maior crescimento de estrelas">
+      <PageHeader level={2} title="Trending" hint="Repositórios com maior crescimento de estrelas">
         <Segmented options={DAYS_OPTIONS} value={days} onChange={setDays} label="Período" />
         <select
           value={language}

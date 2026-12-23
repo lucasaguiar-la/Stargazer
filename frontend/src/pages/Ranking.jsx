@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { getRanking, getLanguages } from '../api/client'
 import LanguageBadge from '../components/LanguageBadge'
 import StarsDelta from '../components/StarsDelta'
@@ -16,9 +16,9 @@ const METRICS = [
 
 const LIMIT = 20
 
-export default function Ranking() {
-  const { language } = useParams()
-  const navigate = useNavigate()
+// A tab of Explorar: the repositories of one language. The language lives in the
+// page's address (`?language=`), so `onLanguageChange` updates it.
+export default function Ranking({ language, onLanguageChange }) {
   const [metric, setMetric] = useState('stars')
   const [offset, setOffset] = useState(0)
   const [data, setData] = useState(null)
@@ -51,14 +51,14 @@ export default function Ranking() {
       <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
         <div className="flex items-center gap-3">
           <LanguageBadge language={language} className="text-sm px-3 py-1" />
-          <h1 className="font-display font-bold text-3xl tracking-[-0.02em] text-luar">Ranking</h1>
+          <h2 className="font-display font-bold text-2xl tracking-[-0.02em] text-luar">Ranking</h2>
         </div>
 
         <div className="flex flex-wrap gap-3 sm:ml-auto">
           {/* Language selector */}
           <select
             value={language}
-            onChange={(e) => navigate(`/ranking/${e.target.value}`)}
+            onChange={(e) => onLanguageChange(e.target.value)}
             className="field"
             aria-label="Linguagem"
           >

@@ -54,7 +54,7 @@ const AWAITING_HINT =
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function fmtNumber(n) {
+export function fmtNumber(n) {
   return n == null ? '—' : n.toLocaleString('pt-BR')
 }
 
@@ -74,7 +74,7 @@ function fmtVelocity(v) {
   return v > 0 ? `+${s}` : s
 }
 
-function timeAgo(isoString) {
+export function timeAgo(isoString) {
   if (!isoString) return '—'
   const diff = (Date.now() - new Date(isoString).getTime()) / 1000
   if (diff < 60) return 'agora'
@@ -90,7 +90,7 @@ function timeAgo(isoString) {
 
 // ── shared controls ──────────────────────────────────────────────────────────
 
-function LanguageSelect({ languages, value, onChange }) {
+export function LanguageSelect({ languages, value, onChange }) {
   return (
     <select
       value={value}
@@ -117,7 +117,7 @@ function Toolbar({ children, note }) {
   )
 }
 
-function Loading() {
+export function Loading() {
   return (
     <div className="flex justify-center py-20">
       <Spinner size="lg" />
@@ -125,7 +125,7 @@ function Loading() {
   )
 }
 
-function ErrorState({ onRetry }) {
+export function ErrorState({ onRetry }) {
   return (
     <div className="space-y-4">
       <EmptyState message="Não foi possível carregar os sinais." hint="Verifique se a API está no ar." />
@@ -167,7 +167,7 @@ function ExternalTitle({ href, children, className = '' }) {
 }
 
 // Fetch with loading/error state; `deps` re-run the fetch.
-function useFetch(fetcher, deps) {
+export function useFetch(fetcher, deps) {
   const [state, setState] = useState({ data: null, loading: true, error: false })
   const [attempt, setAttempt] = useState(0)
 
@@ -387,7 +387,7 @@ function TrendingTab({ languages }) {
 
 // ── Rising ───────────────────────────────────────────────────────────────────
 
-function RisingRow({ item, rank }) {
+export function RisingRow({ item, rank }) {
   const positive = item.velocity_per_day >= 0
   const estimated = item.basis === 'estimated'
   // GitHub titles come as "owner/repo — description".
@@ -537,7 +537,7 @@ function FreeSpaceLine({ space }) {
   )
 }
 
-function PainRow({ pain }) {
+export function PainRow({ pain }) {
   const kind = PAIN_KINDS.find((k) => k.value === pain.kind)
   const isIssue = pain.source === 'github_issues'
   const sourceLabel = PAIN_SOURCES.find((s) => s.value === pain.source)?.label ?? pain.source

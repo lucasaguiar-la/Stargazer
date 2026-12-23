@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getRanking, getRepositoryHistory } from '../../api/client'
+import { exploreUrl } from '../../links'
 import { LanguageDot } from '../LanguageBadge'
 import Spinner from '../Spinner'
 
@@ -142,7 +143,7 @@ export default function LanguagePreview({ languages, loading }) {
         <p className="hidden sm:block font-mono text-xs text-soft">
           {leader >= 0 ? `Em destaque: quem mais ganhou estrelas em ${DAYS} dias.` : ''}
         </p>
-        <Link to={`/ranking/${name}`} className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
+        <Link to={exploreUrl('ranking', name)} className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
           Ver ranking completo →
         </Link>
       </div>

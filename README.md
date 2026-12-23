@@ -30,8 +30,8 @@ What is planned: filters that skip well-known repositories, pain-point detection
 
 - Collects the top repositories per language from the GitHub API (Python, JavaScript, TypeScript, Go, Rust, Java, C++, C#, Kotlin and Swift are supported; the default set is configurable).
 - Keeps a daily snapshot of stars, forks, open issues and an engagement score, so you can see how a repository changes over time.
-- Ranks repositories per language by stars, engagement or growth.
-- Trending: the repositories that gained the most stars in the last 7 or 30 days.
+- A weekly radar page (`/radar`): the trending themes, the fastest-rising repositories and the pains with the least competition on GitHub, each with a link to its full list (`/signals`). The home page is built around it.
+- An Explorar page (`/explorar`) groups the repository views: ranking per language by stars, engagement or growth, trending (the repositories that gained the most stars in the last 7 or 30 days) and the reports. The old `/ranking/<language>`, `/trending` and `/reports` addresses redirect to it.
 - Search by name or description, with a language filter.
 - Repository page with a star history chart.
 - Weekly and monthly reports per language, which you can also generate on demand from the interface.
@@ -300,7 +300,7 @@ stargazer/
 │   ├── src/
 │   │   ├── api/          # client.js: fetch helpers for the API
 │   │   ├── components/   # Navbar, RepoCard, HistoryChart, badges...
-│   │   └── pages/        # Home, Ranking, Trending, Reports, RepoDetail, Search
+│   │   └── pages/        # Home, Radar, Explorar (Ranking, Trending, Reports), Signals, RepoDetail, Search
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── brand/                # README header, social media images and print logos
@@ -320,7 +320,7 @@ stargazer/
 - **Phase 2 (done):** Source adapters, a `signals` table with history, score normalization, the "rising in at least two sources" rule and market demand per stack are in. The rising-repository filters for the GitHub source are all in (date, star range, fork, archive, topic, junk, license, README and big organizations).
 - **Phase 3:** Pain-point detection. AI labels signals in batches during collection, refining the themes the heuristics already give instead of starting from nothing, and is scored against the theme regression set (`tests/fixtures/theme_signals.json`). CV profile extraction and idea generation with validation. A fake LLM provider for tests, plus an evaluation set.
 - **Next step (protecting the POSTs):** apply `require_admin` (`api/security.py`) to `POST /signals/collect` and `POST /reports/generate`, one line per route. The frontend's generate-report button calls `/reports/generate` without a token and would break, and a public frontend can't carry an admin token: either the button disappears from the public site, or it becomes a separate admin mode. Decide that before protecting the route.
-- **Phase 4:** Saving and tracking ideas, export to README and issue skeletons, demand versus supply map by topic, a new home page built around the weekly radar.
+- **Phase 4:** Saving and tracking ideas, export to README and issue skeletons, demand versus supply map by topic. The home page built around the weekly radar is already in.
 
 ---
 

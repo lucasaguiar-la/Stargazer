@@ -5,9 +5,8 @@ import { REPO_URL } from '../links'
 
 const LINKS = [
   { to: '/', label: 'Home', end: true, display: 'hidden sm:flex' },
-  { to: '/signals', label: 'Sinais' },
-  { to: '/trending', label: 'Trending' },
-  { to: '/reports', label: 'Relatórios' },
+  { to: '/radar', label: 'Radar' },
+  { to: '/explorar', label: 'Explorar' },
   { to: '/search', label: 'Buscar' },
 ]
 

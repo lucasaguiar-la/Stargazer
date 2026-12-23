@@ -22,6 +22,7 @@ const SECTIONS = [
   { key: 'top_by_growth', title: 'Top por crescimento' },
 ]
 
+// A tab of Explorar: the weekly and monthly reports.
 export default function Reports() {
   const [reportType, setReportType] = useState('weekly')
   const [language, setLanguage] = useState('')
@@ -59,7 +60,7 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Relatórios" hint="Resumo periódico dos repositórios monitorados">
+      <PageHeader level={2} title="Relatórios" hint="Resumo periódico dos repositórios monitorados">
         <Segmented options={TYPE_OPTIONS} value={reportType} onChange={setReportType} label="Tipo" />
         <select
           value={language}
