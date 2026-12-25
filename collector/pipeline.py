@@ -10,6 +10,7 @@ from collector.github_client import GitHubClient, RateLimitError
 from collector.languages import get_active_languages
 from config.settings import settings
 from core.metrics import get_stars_delta
+from core.redact import redact_secrets
 from core.transformer import calculate_engagement_score
 from db.models import CollectorRun, Repository, RepositorySnapshot
 from db.session import SessionLocal
@@ -105,7 +106,25 @@ def _insert_snapshot(db: Session, repo_id: int, repo_data: dict) -> None:
     db.execute(stmt)
 
 
+def _collect_repository(db: Session, client: GitHubClient, repo_data: dict) -> bool:
+    """Fetch, store and commit one repository. Returns True when it was already known."""
+    full_data = client.get_repository(repo_data["owner"]["login"], repo_data["name"])
+    known = db.get(Repository, full_data["id"]) is not None
+    repo_id = _upsert_repository(db, full_data)
+    _insert_snapshot(db, repo_id, full_data)
+    db.commit()
+    return known
+
+
 def collect_language(language: str, client: Optional[GitHubClient] = None) -> dict:
+    """Collect the top repositories of one language and record the run.
+
+    `repos_collected` counts the repositories stored and `repos_updated` the ones of
+    them that were already known (the rest are new). A repository that fails is
+    skipped and counted: the run is `partial` when some failed and `success` only when
+    none did. When every one of them fails it is an `error`, and raises like any
+    other failure of the language.
+    """
     if client is None:
         client = GitHubClient()
 
@@ -116,6 +135,8 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
 
     collected = 0
     updated = 0
+    failed = 0
+    first_error: Optional[str] = None
     start_time = time.time()
 
     try:
@@ -123,32 +144,43 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
         result = client.search_repositories(language=language, per_page=settings.repos_per_language)
         repos = result.get("items", [])
 
-        for repo_data in repos:
+        for position, repo_data in enumerate(repos):
             try:
-                full_data = client.get_repository(
-                    repo_data["owner"]["login"], repo_data["name"]
-                )
-                repo_id = _upsert_repository(db, full_data)
-                _insert_snapshot(db, repo_id, full_data)
-                db.commit()
+                try:
+                    known = _collect_repository(db, client, repo_data)
+                except RateLimitError:
+                    # Rate limit was hit and waited; retry once
+                    db.rollback()
+                    known = _collect_repository(db, client, repo_data)
                 collected += 1
+                updated += known
             except RateLimitError:
-                # Rate limit was hit and waited; retry once
-                full_data = client.get_repository(
-                    repo_data["owner"]["login"], repo_data["name"]
+                # Blocked again right after waiting: the repositories left would only wait
+                # again, so stop here and count them as not collected.
+                db.rollback()
+                failed += len(repos) - position
+                first_error = first_error or "GitHub's rate limit was still active after waiting"
+                logger.warning(
+                    "%s: rate limit still active after waiting, %d repositories left out",
+                    language, len(repos) - position,
                 )
-                repo_id = _upsert_repository(db, full_data)
-                _insert_snapshot(db, repo_id, full_data)
-                db.commit()
-                collected += 1
+                break
             except Exception as exc:
                 db.rollback()
+                failed += 1
+                if first_error is None:
+                    first_error = f"{repo_data.get('full_name')}: {redact_secrets(str(exc))}"
                 logger.warning(
                     "Failed to collect repo %s: %s", repo_data.get("full_name"), exc
                 )
 
+        if failed and not collected:
+            raise RuntimeError(f"all {failed} repositories failed, the first: {first_error}")
+
         elapsed = round(time.time() - start_time, 2)
-        run.status = "success"
+        run.status = "partial" if failed else "success"
+        if failed:
+            run.error_message = f"{failed} of {len(repos)} repositories failed, the first: {first_error}"[:2000]
         run.repos_collected = collected
         run.items_collected = collected
         run.repos_updated = updated
@@ -156,15 +188,21 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
         db.commit()
 
         logger.info(
-            "Collection finished for %s: %d repos in %.2fs",
-            language, collected, elapsed,
+            "Collection finished for %s: %d repos (%d already known, %d failed) in %.2fs",
+            language, collected, updated, failed, elapsed,
         )
-        return {"language": language, "collected": collected, "elapsed_seconds": elapsed}
+        return {
+            "language": language,
+            "collected": collected,
+            "updated": updated,
+            "failed": failed,
+            "elapsed_seconds": elapsed,
+        }
 
     except Exception as exc:
         db.rollback()
         run.status = "error"
-        run.error_message = str(exc)
+        run.error_message = redact_secrets(str(exc))[:2000]
         run.finished_at = datetime.now(tz=timezone.utc)
         db.commit()
         logger.error("Collection failed for %s: %s", language, exc)
