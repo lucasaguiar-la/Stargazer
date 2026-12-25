@@ -52,6 +52,8 @@ export default function Search() {
 
   useEffect(() => {
     if (query.length >= 2 && searched) doSearch(query, language, offset)
+    // Only a page change searches here; a new query or language is the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offset])
 
   function doSearch(q, lang, off) {

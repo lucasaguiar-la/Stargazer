@@ -158,13 +158,15 @@ Run the job market collection by hand (Adzuna and RemoteOK):
 python -c "from collector.market_pipeline import run_full_market_collection; print(run_full_market_collection())"
 ```
 
-Run the tests:
+Run the tests and the lint:
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
+ruff check .   # unused or undefined names, misplaced imports (ruff.toml)
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs the same on every push to `master` and on every pull request: `ruff check .`, a check that the migrations have a single head and `pytest` on Python 3.12, then `npm run lint` and `npm run build` on Node 20 for the frontend. Running the migrations against a Postgres is not in it yet.
 ### Frontend
 
 You need Node.js 20 or newer, and the API running on `localhost:8000`.
@@ -182,7 +184,8 @@ npm run dev
 It opens at `http://localhost:5173`. Vite proxies `/api` to `localhost:8000`, so there are no CORS issues.
 
 ```bash
-# Production build
+# Lint (ESLint, zero warnings allowed) and production build
+npm run lint
 npm run build
 npm run preview   # serve the build locally
 ```

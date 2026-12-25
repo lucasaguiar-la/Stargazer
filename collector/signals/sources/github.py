@@ -1,6 +1,6 @@
 import time
 from collections import Counter
-from typing import Callable, Iterable, Iterator, Optional, Sequence
+from typing import Iterable, Iterator, Optional, Sequence
 
 from collector.github_client import GitHubClient, build_search_query, parse_repo_topics
 from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger

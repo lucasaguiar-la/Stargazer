@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# A new push cancels the run of the same branch that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12" # the version of the Dockerfile
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      # Two migrations written from the same parent make `alembic upgrade head` fail on a
+      # real deploy. Running them against a database is the integration test (block E.3):
+      # the data migration 008 can't be rendered to SQL offline.
+      - name: Migrations have a single head
+        run: '[ "$(alembic heads | wc -l)" -eq 1 ] || { echo "More than one migration head:"; alembic heads; exit 1; }'
+
+      - name: Tests
+        run: pytest -q
+
+  frontend:
+    name: Frontend (eslint, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20 # the version of the Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

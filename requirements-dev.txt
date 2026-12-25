@@ -2,3 +2,6 @@
 
 # Testing
 pytest==8.3.3
+
+# Lint (run by CI: `ruff check .`)
+ruff==0.17.8

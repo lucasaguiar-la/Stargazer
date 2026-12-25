@@ -158,13 +158,15 @@ Rodar a coleta de mercado de trabalho manualmente (Adzuna e RemoteOK):
 python -c "from collector.market_pipeline import run_full_market_collection; print(run_full_market_collection())"
 ```
 
-Rodar os testes:
+Rodar os testes e o lint:
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
+ruff check .   # nomes não usados ou indefinidos, imports fora de lugar (ruff.toml)
 ```
 
+O GitHub Actions (`.github/workflows/ci.yml`) roda o mesmo a cada push na `master` e a cada pull request: `ruff check .`, a conferência de que as migrations têm uma única head e o `pytest` no Python 3.12, depois `npm run lint` e `npm run build` no Node 20 para o frontend. Rodar as migrations contra um Postgres ainda não está nele.
 ### Frontend
 
 Você precisa do Node.js 20 ou superior, e da API rodando em `localhost:8000`.
@@ -182,7 +184,8 @@ npm run dev
 Abre em `http://localhost:5173`. O Vite faz proxy de `/api` para `localhost:8000`, então não há problema de CORS.
 
 ```bash
-# Build de produção
+# Lint (ESLint, nenhum aviso permitido) e build de produção
+npm run lint
 npm run build
 npm run preview   # servir o build localmente
 ```

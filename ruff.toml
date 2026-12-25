@@ -1,0 +1,14 @@
+# Lint for the Python code (run by CI: `ruff check .`). Only rules that point at real
+# mistakes: syntax errors, unused or undefined names, misplaced imports, bad comparisons.
+# No style rules: the codebase has no formatter, and a style pass would touch every file.
+target-version = "py312"
+extend-exclude = ["frontend", "graphify-out", "venv"]
+
+[lint]
+select = [
+    "E4",  # import statements
+    "E7",  # statements: `== None`, bare `except`, lambda assignments
+    "E9",  # syntax errors
+    "F",   # pyflakes: unused imports and variables, undefined names
+    "W6",  # deprecated constructs
+]
