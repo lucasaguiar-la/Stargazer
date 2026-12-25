@@ -166,7 +166,15 @@ pytest
 ruff check .   # nomes não usados ou indefinidos, imports fora de lugar (ruff.toml)
 ```
 
-O GitHub Actions (`.github/workflows/ci.yml`) roda o mesmo a cada push na `master` e a cada pull request: `ruff check .`, a conferência de que as migrations têm uma única head e o `pytest` no Python 3.12, depois `npm run lint` e `npm run build` no Node 20 para o frontend. Rodar as migrations contra um Postgres ainda não está nele.
+`tests/integration` roda contra um PostgreSQL de verdade: aplica todas as migrations num banco vazio, confere que as migrations e os models descrevem o mesmo schema, desfaz e refaz as migrations, e roda os upserts com `ON CONFLICT` e as consultas com window function que o SQLite não aceita. Ele é pulado sem `INTEGRATION_DATABASE_URL`, então um `pytest` simples continua passando sem Postgres:
+
+```bash
+INTEGRATION_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/stargazer_test pytest tests/integration
+```
+
+Esses testes **apagam todas as tabelas** do banco, então use um criado para eles: o nome precisa conter `test`, e a variável não é a `DATABASE_URL` de propósito, para que o banco da própria aplicação não seja passado por engano.
+
+O GitHub Actions (`.github/workflows/ci.yml`) roda o mesmo a cada push na `master` e a cada pull request: `ruff check .`, a conferência de que as migrations têm uma única head e o `pytest` (com os testes de integração, num container de serviço PostgreSQL) no Python 3.12, depois `npm run lint` e `npm run build` no Node 20 para o frontend.
 ### Frontend
 
 Você precisa do Node.js 20 ou superior, e da API rodando em `localhost:8000`.
@@ -308,7 +316,7 @@ stargazer/
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── brand/                # Cabeçalho do README, imagens para redes e logos para impressão
-├── tests/                # Testes unitários (pytest)
+├── tests/                # Testes unitários e de integração com PostgreSQL (pytest)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── alembic.ini

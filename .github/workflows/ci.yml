@@ -18,6 +18,20 @@ jobs:
     name: Backend (ruff, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A throwaway PostgreSQL for tests/integration (the version of docker-compose.yml).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: stargazer_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -33,13 +47,16 @@ jobs:
         run: ruff check .
 
       # Two migrations written from the same parent make `alembic upgrade head` fail on a
-      # real deploy. Running them against a database is the integration test (block E.3):
-      # the data migration 008 can't be rendered to SQL offline.
+      # real deploy. Running them against a database is tests/integration: the data
+      # migration 008 can't be rendered to SQL offline.
       - name: Migrations have a single head
         run: '[ "$(alembic heads | wc -l)" -eq 1 ] || { echo "More than one migration head:"; alembic heads; exit 1; }'
 
+      # The unit tests plus tests/integration, which run against the service above.
       - name: Tests
         run: pytest -q
+        env:
+          INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/stargazer_test
 
   frontend:
     name: Frontend (eslint, build)

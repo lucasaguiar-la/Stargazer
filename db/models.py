@@ -47,8 +47,10 @@ class RepositorySnapshot(Base):
     __tablename__ = "repository_snapshots"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    # No `index=True`: ix_snapshots_repo_date below already serves lookups by repository_id,
+    # and no migration ever created a separate index for it.
     repository_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False, index=True
+        BigInteger, ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False
     )
     snapshot_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
