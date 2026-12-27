@@ -3,7 +3,7 @@ from dataclasses import replace
 from datetime import date, datetime, timezone
 from typing import Optional, Sequence
 
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -79,12 +79,15 @@ def _upsert_signals(db: Session, signals: Sequence[Signal]) -> dict[tuple[str, s
         return {}
 
     stmt = insert(SignalRecord).values(rows)
+    labeled = SignalRecord.labeled_at.is_not(None)
     stmt = stmt.on_conflict_do_update(
         constraint="uq_signal_source_url",
         set_={
             "title": stmt.excluded.title,
             "tags": stmt.excluded.tags,
-            "themes": stmt.excluded.themes,
+            # A model's labels (collector/signal_labeling.py) stay: the heuristics would
+            # undo them on every collection.
+            "themes": case((labeled, SignalRecord.themes), else_=stmt.excluded.themes),
             "metric": stmt.excluded.metric,
             "metric_label": stmt.excluded.metric_label,
             "reactions_total": stmt.excluded.reactions_total,
@@ -94,7 +97,11 @@ def _upsert_signals(db: Session, signals: Sequence[Signal]) -> dict[tuple[str, s
             # It never changes upstream, so a missing value must not erase a known one.
             "created_at": func.coalesce(stmt.excluded.created_at, SignalRecord.created_at),
             # Read from the labels, which change: the latest reading is the one that counts.
-            "pain_kind": stmt.excluded.pain_kind,
+            # A labelled row keeps the model's reading where the labels say nothing.
+            "pain_kind": case(
+                (labeled, func.coalesce(stmt.excluded.pain_kind, SignalRecord.pain_kind)),
+                else_=stmt.excluded.pain_kind,
+            ),
             "collected_at": func.now(),
         },
     ).returning(SignalRecord.id, SignalRecord.source, SignalRecord.url)
@@ -215,6 +222,10 @@ def link_pain_free_space() -> Optional[dict]:
 
 
 def run_full_signal_collection() -> list[dict]:
+    from collector.signal_labeling import label_signals
+
     results = collect_signals()
+    # Labels first: the free space of a pain is looked up by its themes.
+    label_signals()
     link_pain_free_space()
     return results

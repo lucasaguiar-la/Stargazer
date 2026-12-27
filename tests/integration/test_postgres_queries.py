@@ -93,6 +93,36 @@ def test_the_pain_kind_follows_the_latest_reading(db):
     assert db.scalar(select(SignalRecord.pain_kind)) is None
 
 
+def test_a_labelled_signal_keeps_the_models_themes_and_kind_through_a_recollection(db):
+    store_signals(db, [_signal(themes=("cli",), pain_kind=None)])
+    db.commit()
+    row = db.scalar(select(SignalRecord))
+    row.themes, row.pain_kind, row.labeled_at = ["browser-automation"], "new_tool", NOW
+    db.commit()
+
+    # The heuristics read the same thing again: they must not undo the labels.
+    store_signals(db, [_signal(themes=("web",), pain_kind=None, title="Renamed")])
+    db.commit()
+    db.refresh(row)
+    assert row.title == "Renamed"
+    assert row.themes == ["browser-automation"] and row.pain_kind == "new_tool"
+
+    # What the issue's own labels say still wins over the model's reading.
+    store_signals(db, [_signal(pain_kind="maintenance")])
+    db.commit()
+    db.refresh(row)
+    assert row.pain_kind == "maintenance" and row.themes == ["browser-automation"]
+
+
+def test_an_unlabelled_signal_still_takes_the_heuristic_themes_on_every_collection(db):
+    store_signals(db, [_signal(themes=("cli",))])
+    db.commit()
+    store_signals(db, [_signal(themes=("web", "api"))])
+    db.commit()
+    row = db.scalar(select(SignalRecord))
+    assert row.themes == ["web", "api"] and row.labeled_at is None
+
+
 def test_an_item_found_under_two_topics_is_one_signal_with_two_snapshots(db):
     counts = store_signals(db, [_signal(topic="python"), _signal(topic="go", themes=("web",))])
     db.commit()

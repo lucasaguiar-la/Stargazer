@@ -18,6 +18,9 @@ charset-normalizer==3.4.1
 idna==3.10
 urllib3==2.3.0
 
+# HTTP client (LLM providers, see ai/llm)
+httpx==0.28.1
+
 # Scheduler
 APScheduler==3.10.4
 
@@ -31,6 +34,3 @@ numpy==2.2.3
 python-dateutil==2.9.0.post0
 pytz==2025.1
 tzdata==2025.1
-
-# AI integration (optional, Fase 2 - uncomment when ready)
-# google-generativeai==0.8.3
