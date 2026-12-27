@@ -170,6 +170,10 @@ class SignalRecord(Base):
     # The keyword whose free space was checked for this pain (collector/pain_free_space.py);
     # the result is the newest `keyword_checks` row of that keyword. NULL = not linked.
     free_space_keyword: Mapped[Optional[str]] = mapped_column(String(100))
+    # When a model labelled this signal (collector/signal_labeling.py). NULL = not yet: its
+    # themes (and pain kind) are the heuristics'. Once set, the upsert keeps the model's themes
+    # instead of overwriting them with the heuristic ones on every collection.
+    labeled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     collected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -102,10 +102,22 @@ class Settings(BaseSettings):
     free_space_pains_top: int = Field(30, ge=1)
     free_space_max_checks_per_cycle: int = Field(10, ge=0)
 
-    # Gemini AI (optional)
-    ai_enabled: bool = False
-    gemini_api_key: str = ""
-    ai_top_repos_per_language: int = 20
+    # LLM (ai/llm): the operator's provider and key. The key is a SecretStr so a settings
+    # dump or a repr never prints it. Without the key of the chosen provider, nothing that
+    # needs a model runs.
+    llm_provider: str = "anthropic"  # anthropic | gemini
+    llm_model: str = ""  # empty = the provider's default (ai/llm/factory.py)
+    llm_timeout_seconds: float = Field(60.0, gt=0)
+    anthropic_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+
+    # Batch labelling of the signals (collector/signal_labeling.py): after each collection,
+    # the model reads the themes (and the kind of each pain) of the signals it hasn't
+    # labelled yet. Off by default: it costs API calls.
+    llm_labeling_enabled: bool = False
+    llm_label_batch_size: int = Field(20, ge=1, le=50)
+    # Signals labelled per cycle, pains first; the rest wait for the next one (0 = none).
+    llm_label_max_per_cycle: int = Field(200, ge=0)
 
     # Collector
     collect_interval_hours: int = 6

@@ -51,3 +51,32 @@ def test_status_masks_messages_stored_before_redaction(db_session):
 
     assert "app_key=***" in served
     assert "s3cr3t" not in served and "abc123" not in served
+
+
+def test_redacts_api_keys_by_their_shape_wherever_they_appear():
+    samples = [
+        "sk-ant-api03-AbCdEf0123456789_xyz",
+        "sk-proj-0123456789abcdefghij",
+        "AIzaSyA-0123456789abcdefghijkLMN",
+        "Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig",
+    ]
+    for key in samples:
+        redacted = redact_secrets(f"401 calling the API with {key} in the request")
+        assert key not in redacted and "***" in redacted
+        assert redacted.endswith("in the request")
+
+
+def test_redacts_the_value_of_a_key_header():
+    for text in (
+        "x-api-key: abc123456789",
+        "{'x-goog-api-key': 'abc123456789', 'accept': 'json'}",
+        '"X-User-Api-Key"="abc123456789"',
+    ):
+        redacted = redact_secrets(text)
+        assert "abc123456789" not in redacted
+    assert "'accept': 'json'" in redact_secrets("{'x-goog-api-key': 'abc123456789', 'accept': 'json'}")
+
+
+def test_ordinary_words_that_look_a_little_like_keys_stay():
+    text = "the sk-8 model and a bearer of news; task-runner AIza"
+    assert redact_secrets(text) == text

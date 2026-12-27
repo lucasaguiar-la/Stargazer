@@ -60,8 +60,22 @@ def test_upsert_writes_the_pain_kind_and_takes_the_latest_reading():
     db = MagicMock()
     pipeline._upsert_signals(db, [_signal(pain_kind="new_tool")])
     compiled = db.execute.call_args.args[0].compile(dialect=postgresql.dialect())
-    assert "pain_kind = excluded.pain_kind" in str(compiled)
+    sql = " ".join(str(compiled).split())
+    # A signal nobody labelled takes the latest reading as it is...
+    assert "ELSE excluded.pain_kind END" in sql
     assert "new_tool" in compiled.params.values()
+
+
+def test_upsert_keeps_the_labels_of_a_model_on_a_labelled_signal():
+    db = MagicMock()
+    pipeline._upsert_signals(db, [_signal()])
+    sql = " ".join(str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect())).split())
+    # ...and a labelled one keeps the model's themes, and its kind where the labels say nothing.
+    assert "themes = CASE WHEN (signals.labeled_at IS NOT NULL) THEN signals.themes" in sql
+    assert (
+        "pain_kind = CASE WHEN (signals.labeled_at IS NOT NULL) "
+        "THEN coalesce(excluded.pain_kind, signals.pain_kind)"
+    ) in sql
 
 
 def test_merge_signals_keeps_a_known_creation_date():
