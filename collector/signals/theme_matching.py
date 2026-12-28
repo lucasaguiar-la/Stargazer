@@ -4,7 +4,7 @@ Hacker News stories carry no tags, so their themes are found by looking for the
 themes that other sources already use (repository topics, article and question
 tags) as whole words in the title. The vocabulary comes from the database, not
 from a fixed list: a theme enters it once enough stored signals of other
-sources carry it (`theme_vocabulary` in `db/signal_queries.py`).
+sources carry it (`theme_vocabulary` in `db/queries/signals.py`).
 
 A title match is a guess, so it is kept conservative:
 

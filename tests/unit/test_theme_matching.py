@@ -8,7 +8,7 @@ from collector.signals.sources.hackernews import _load_vocabulary as real_load_v
 from collector.signals.theme_matching import ThemeMatcher
 from core.themes import SYNONYMS, parse_theme_list
 from db.models import SignalRecord
-from db.signal_queries import theme_vocabulary
+from db.queries.signals import theme_vocabulary
 
 # What the other sources' themes look like in the stored data.
 VOCABULARY = {

@@ -34,7 +34,7 @@ from collector.signals.sources.github_issues import GitHubIssuesSource
 from collector.signals.theme_matching import ThemeMatcher
 from core.themes import parse_theme_list, theme_categories
 from config.settings import settings
-from db.signal_queries import PAIN_STALE_AFTER_CYCLES, list_pains, theme_vocabulary
+from db.queries.signals import PAIN_STALE_AFTER_CYCLES, list_pains, theme_vocabulary
 
 logger = logging.getLogger("stargazer.free_space")
 

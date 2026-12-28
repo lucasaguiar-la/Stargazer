@@ -2,14 +2,15 @@ from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import get_db
 from api.schemas.report import ReportGenerateRequest, ReportOut, TrendingOut
 from api.security import require_admin
 from collector.report_generator import generate_report, run_monthly_reports, run_weekly_reports
-from db.models import Report, RepositorySnapshot, Repository
+from db.models import Report, Repository
+from db.queries.repositories import latest_repository_snapshots
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -23,22 +24,7 @@ def get_trending(
 ):
     cutoff = date.today() - timedelta(days=days)
 
-    latest_subq = (
-        select(
-            RepositorySnapshot.repository_id,
-            RepositorySnapshot.stars_count,
-            RepositorySnapshot.stars_delta_7d,
-            RepositorySnapshot.stars_delta_30d,
-            RepositorySnapshot.engagement_score,
-        )
-        .where(RepositorySnapshot.snapshot_date >= cutoff)
-        .order_by(
-            RepositorySnapshot.repository_id,
-            RepositorySnapshot.snapshot_date.desc(),
-        )
-        .distinct(RepositorySnapshot.repository_id)
-        .subquery("latest")
-    )
+    latest_subq = latest_repository_snapshots(since=cutoff)
 
     stmt = (
         select(
@@ -47,18 +33,21 @@ def get_trending(
             Repository.language,
             Repository.description,
             Repository.html_url,
-            latest_subq.c.stars_count,
-            latest_subq.c.stars_delta_7d,
-            latest_subq.c.stars_delta_30d,
-            latest_subq.c.engagement_score,
+            latest_subq.stars_count,
+            latest_subq.stars_delta_7d,
+            latest_subq.stars_delta_30d,
+            latest_subq.engagement_score,
         )
-        .join(latest_subq, Repository.id == latest_subq.c.repository_id)
+        .select_from(Repository)
+        .join(latest_subq, Repository.id == latest_subq.repository_id)
     )
 
     if language:
-        stmt = stmt.where(text("lower(repositories.language) = lower(:lang)")).params(lang=language)
+        # A column filter, not text() + .params(): .params() copies the statement, and the
+        # copy no longer matches the snapshot alias, which then shows up twice in the FROM.
+        stmt = stmt.where(func.lower(Repository.language) == language.lower())
 
-    order_col = latest_subq.c.stars_delta_7d if days <= 7 else latest_subq.c.stars_delta_30d
+    order_col = latest_subq.stars_delta_7d if days <= 7 else latest_subq.stars_delta_30d
     stmt = stmt.order_by(order_col.desc().nullslast()).limit(limit)
 
     rows = db.execute(stmt).all()

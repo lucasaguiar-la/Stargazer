@@ -17,8 +17,8 @@ from core.signal_sources import (
 from core.signal_velocity import ESTIMATED, growth_speed
 from core.themes import normalize_theme, theme_categories
 from core.title_dedup import near_duplicates
-from db.market_queries import latest_readings
-from db.signal_queries import window_series
+from db.queries.market import latest_readings
+from db.queries.signals import window_series
 
 
 def repeated_signals(entries: list[dict], threshold: float) -> dict[int, int]:

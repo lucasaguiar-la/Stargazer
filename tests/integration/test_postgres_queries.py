@@ -14,7 +14,7 @@ from collector.signals.base import Signal, SignalType
 from collector.signals.pipeline import store_signals
 from config.settings import settings
 from db.models import KeywordCheck, Repository, RepositorySnapshot, SignalRecord, SignalSnapshot
-from db.signal_queries import list_pains
+from db.queries.signals import list_pains
 
 NOW = datetime(2026, 6, 10, 12, 0, tzinfo=timezone.utc)
 

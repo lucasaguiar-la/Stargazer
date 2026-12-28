@@ -5,7 +5,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from core.languages import get_active_languages
-from db.models import Report, Repository, RepositorySnapshot
+from db.models import Report, Repository
+from db.queries.repositories import latest_repository_snapshots
 from db.session import SessionLocal
 
 logger = logging.getLogger("stargazer.reports")
@@ -14,24 +15,7 @@ TOP_N = 10
 
 
 def _top_repos(db, language, period_start, period_end, metric):
-    latest_subq = (
-        select(
-            RepositorySnapshot.repository_id,
-            RepositorySnapshot.stars_count,
-            RepositorySnapshot.forks_count,
-            RepositorySnapshot.engagement_score,
-            RepositorySnapshot.stars_delta_7d,
-            RepositorySnapshot.stars_delta_30d,
-        )
-        .where(RepositorySnapshot.snapshot_date >= period_start)
-        .where(RepositorySnapshot.snapshot_date <= period_end)
-        .order_by(
-            RepositorySnapshot.repository_id,
-            RepositorySnapshot.snapshot_date.desc(),
-        )
-        .distinct(RepositorySnapshot.repository_id)
-        .subquery("latest")
-    )
+    latest_subq = latest_repository_snapshots(since=period_start, until=period_end)
 
     stmt = (
         select(
@@ -39,28 +23,29 @@ def _top_repos(db, language, period_start, period_end, metric):
             Repository.full_name,
             Repository.language,
             Repository.html_url,
-            latest_subq.c.stars_count,
-            latest_subq.c.forks_count,
-            latest_subq.c.engagement_score,
-            latest_subq.c.stars_delta_7d,
-            latest_subq.c.stars_delta_30d,
+            latest_subq.stars_count,
+            latest_subq.forks_count,
+            latest_subq.engagement_score,
+            latest_subq.stars_delta_7d,
+            latest_subq.stars_delta_30d,
         )
-        .join(latest_subq, Repository.id == latest_subq.c.repository_id)
+        .select_from(Repository)
+        .join(latest_subq, Repository.id == latest_subq.repository_id)
     )
 
     if language:
-        stmt = stmt.where(
-            text("lower(repositories.language) = lower(:lang)")
-        ).params(lang=language)
+        # A column filter, not text() + .params(): .params() copies the statement, and the
+        # copy no longer matches the snapshot alias, which then shows up twice in the FROM.
+        stmt = stmt.where(func.lower(Repository.language) == language.lower())
 
     if metric == "stars":
-        stmt = stmt.order_by(latest_subq.c.stars_count.desc().nullslast())
+        stmt = stmt.order_by(latest_subq.stars_count.desc().nullslast())
     elif metric == "engagement":
-        stmt = stmt.order_by(latest_subq.c.engagement_score.desc().nullslast())
+        stmt = stmt.order_by(latest_subq.engagement_score.desc().nullslast())
     elif metric == "growth_7d":
-        stmt = stmt.order_by(latest_subq.c.stars_delta_7d.desc().nullslast())
+        stmt = stmt.order_by(latest_subq.stars_delta_7d.desc().nullslast())
     elif metric == "growth_30d":
-        stmt = stmt.order_by(latest_subq.c.stars_delta_30d.desc().nullslast())
+        stmt = stmt.order_by(latest_subq.stars_delta_30d.desc().nullslast())
 
     rows = db.execute(stmt.limit(TOP_N)).all()
     return [

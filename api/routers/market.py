@@ -7,7 +7,7 @@ from api.dependencies import get_db
 from api.schemas.market import DemandOut
 from config.settings import settings
 from core.market_demand import compute_demand, market_config_from_settings
-from db.market_queries import latest_readings
+from db.queries.market import latest_readings
 
 router = APIRouter(prefix="/market", tags=["market"])
 

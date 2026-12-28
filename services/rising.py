@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from config.settings import Settings, settings as default_settings
 from core.signal_sources import cumulative_sources
 from core.signal_velocity import ESTIMATED, growth_speed
-from db.signal_queries import window_series
+from db.queries.signals import window_series
 
 
 def rising_signals(

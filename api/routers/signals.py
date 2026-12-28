@@ -36,7 +36,7 @@ from core.signal_sources import (
     pain_sources,
 )
 from db.models import SignalRecord, SignalSnapshot
-from db.signal_queries import (
+from db.queries.signals import (
     PAIN_STALE_AFTER_CYCLES,
     latest_keyword_checks,
     list_pains,

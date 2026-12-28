@@ -314,7 +314,7 @@ stargazer/
 ├── collector/            # ETL: github_client, market_client, pipeline, market_pipeline, scheduler
 │   └── signals/          # Adaptadores de fonte (github, github_issues, hackernews, devto, stackoverflow, reddit e as fontes de dor stackoverflow_unanswered, hackernews_ask, tool_requests), registro dos adaptadores e pipeline
 ├── core/                 # Lógica de domínio sem banco: temas, tipos de dor, fontes de sinais, scoring, velocity, demanda de mercado
-├── db/                   # Models SQLAlchemy, sessão, migrations Alembic
+├── db/                   # Models SQLAlchemy, sessão, migrations Alembic, queries/ (o snapshot mais recente por grupo, repositórios, mercado, sinais)
 ├── ai/                   # Clientes de LLM (ai/llm: uma interface, Anthropic e Gemini via httpx)
 ├── config/               # Settings (Pydantic BaseSettings), logger
 ├── frontend/             # React + Vite + Tailwind CSS

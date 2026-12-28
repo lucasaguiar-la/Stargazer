@@ -27,7 +27,7 @@ VOCABULARY_DAYS = 30
 def _load_vocabulary(min_signals: int) -> set[str]:
     """Themes of the other sources, from the database; empty (with a warning) if it fails."""
     from db.session import SessionLocal
-    from db.signal_queries import theme_vocabulary
+    from db.queries.signals import theme_vocabulary
 
     db = None
     try:
