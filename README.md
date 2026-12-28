@@ -80,6 +80,8 @@ ADZUNA_APP_KEY=your_app_key
 
 You can get these for free at [developer.adzuna.com](https://developer.adzuna.com). Without them, Adzuna is skipped and only RemoteOK (no credentials needed) is used. The collection does not fail.
 
+The `.env` stays out of the images: `.dockerignore` keeps it, the database dumps, `.venv`, `.git` and the frontend out of the backend's build context (and `node_modules` and `dist` out of the frontend's), and the compose file hands the variables to the containers when they start. After changing those files, rebuild with `docker compose build`.
+
 ### 2. Start the containers
 
 ```bash

@@ -1,0 +1,30 @@
+# The backend image (Dockerfile, `COPY . .`) gets only the code it runs.
+# Secrets come from docker-compose at run time, never from a file in the image.
+.env
+.env.*
+!.env.example
+*.sql
+
+# Local tooling, history and caches
+.git
+.github
+.venv
+venv
+win_venv
+.vscode
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+
+# Not part of the backend: the frontend has its own image (frontend/Dockerfile)
+frontend
+brand
+deploy
+graphify-out
+
+# Local data, logs and legacy folders
+data
+logs
+src
+teste
