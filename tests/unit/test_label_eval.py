@@ -19,7 +19,7 @@ from collector.label_eval import (
     select_balanced,
     write_csv,
 )
-from collector.signal_labeling import MAX_THEMES, Label
+from collector.signal_labeling import MAX_THEMES, TAG_THEME_SOURCES, Label
 from collector.signals.pain_kinds import PainKind
 from db.models import SignalRecord
 
@@ -238,7 +238,7 @@ def test_the_heuristics_score_on_the_fixture_is_perfect_because_the_regression_t
     assert all(after is None for _, after in result.by_source.values())
 
 
-def test_a_model_that_answers_what_a_person_expects_is_exact_up_to_the_themes_cap():
+def test_a_model_that_answers_what_a_person_expects_is_exact_where_the_tags_are_kept():
     expected = {n: s["expected_themes"] for n, s in enumerate(FIXTURE["signals"], start=1)}
 
     def perfect(n, user):
@@ -246,14 +246,19 @@ def test_a_model_that_answers_what_a_person_expects_is_exact_up_to_the_themes_ca
 
     good = evaluate_fixture(FIXTURE, FakeLLM(perfect), batch_size=100)
 
-    # Nothing it says is wrong. What it loses is what the labelling's cap of MAX_THEMES
-    # themes cuts from the signals the person labelled with more.
+    # Nothing it says is wrong. Where the tags' themes are kept the model's cap of MAX_THEMES
+    # costs nothing; where the model decides it cuts what is beyond the cap.
     assert good.model.precision == 1.0
-    too_many = [s for s in FIXTURE["signals"] if len(s["expected_themes"]) > MAX_THEMES]
-    assert len(good.differences) == len(too_many) > 0
-    assert good.model.exact == good.model.n - len(too_many)
+    cut = [s for s in FIXTURE["signals"] if s["source"] not in TAG_THEME_SOURCES and len(s["expected_themes"]) > MAX_THEMES]
+    assert len(good.differences) == len(cut)
+    assert good.model.exact == good.model.n - len(cut)
     assert set(good.by_source) == {s["source"] for s in FIXTURE["signals"]}
     assert all(0 <= before.f1 <= 1 and 0 <= after.f1 <= 1 for before, after in good.by_source.values())
+
+
+def test_a_model_that_says_nothing_cannot_make_the_tagged_sources_worse():
+    silent = evaluate_fixture(FIXTURE, FakeLLM({"labels": []}), batch_size=100)
+    assert silent.model.f1 == silent.heuristic.f1 == 1.0 and silent.differences == []
 
 
 def test_a_model_that_adds_themes_nobody_expected_loses_precision():

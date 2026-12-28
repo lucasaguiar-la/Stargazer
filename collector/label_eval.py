@@ -35,7 +35,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ai.llm import LLMClient, LLMError, build_llm_client
-from collector.signal_labeling import PAIN_KINDS, Label, LabelItem, request_labels
+from collector.signal_labeling import PAIN_KINDS, Label, LabelItem, merge_themes, request_labels
 from collector.signals.theme_matching import ThemeMatcher
 from collector.signals.themes import extract_themes
 from db.models import SignalRecord
@@ -248,15 +248,15 @@ def score_pains(
     score.themes_heuristic = score_themes((r.themes, r.label_themes) for r in with_themes)
     if predictions is not None:
         score.themes_model = score_themes(
-            (_themes_after(predictions.get(r.signal_id), r.themes), r.label_themes)
+            (_themes_after(r.source, predictions.get(r.signal_id), r.themes), r.label_themes)
             for r in with_themes
         )
     return score
 
 
-def _themes_after(label: Optional[Label], heuristic: Sequence[str]) -> Sequence[str]:
-    """The themes a signal ends with: the model's, or the heuristic ones if it gave none."""
-    return label.themes if label is not None and label.themes else heuristic
+def _themes_after(source: str, label: Optional[Label], heuristic: Sequence[str]) -> Sequence[str]:
+    """The themes a signal ends with once the labelling is applied (`merge_themes`)."""
+    return merge_themes(source, heuristic, label.themes if label is not None else ())
 
 
 # --- running the model ----------------------------------------------------------------
@@ -331,7 +331,10 @@ def evaluate_fixture(
         for s in signals
     ]
     labels = label_in_batches(llm, items, fixture["vocabulary"], batch_size)
-    after = {s["id"]: _themes_after(labels.get(ids[s["id"]]), heuristic[s["id"]]) for s in signals}
+    after = {
+        s["id"]: _themes_after(s["source"], labels.get(ids[s["id"]]), heuristic[s["id"]])
+        for s in signals
+    }
     differences = []
     for s in signals:
         got, want = set(after[s["id"]]), expected[s["id"]]

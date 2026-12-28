@@ -8,11 +8,13 @@ from ai.llm import FakeLLM, LLMError, LLMErrorKind
 from collector import signal_labeling
 from collector.signal_labeling import (
     LABEL_SCHEMA,
+    TAG_THEME_SOURCES,
     LabelItem,
     build_prompt,
     clean_themes,
     label_pending_signals,
     label_signals,
+    merge_themes,
     request_labels,
 )
 from collector.signals.pain_kinds import PainKind
@@ -147,8 +149,42 @@ def test_the_labels_are_stored_and_the_signals_marked(db_session):
     db_session.refresh(pain)
     db_session.refresh(trend)
     assert pain.themes == ["browser-automation"] and pain.pain_kind == "new_tool"
-    assert trend.themes == ["testing"] and trend.pain_kind is None
+    # a dev.to article keeps its tags' themes and gets the model's after them
+    assert trend.themes == ["cli", "testing"] and trend.pain_kind is None
     assert pain.labeled_at is not None and trend.labeled_at is not None
+
+
+def test_the_model_adds_to_the_themes_of_the_tags_and_never_drops_one():
+    assert merge_themes("github", ["tauri", "local-first"], ["markdown", "tauri"]) == (
+        "tauri", "local-first", "markdown",
+    )
+    for source in TAG_THEME_SOURCES:
+        assert merge_themes(source, ["a", "b"], ["c"]) == ("a", "b", "c")
+
+
+def test_where_there_are_no_tags_the_model_decides():
+    for source in ("hackernews", "hackernews_ask", "github_issues", "reddit"):
+        assert source not in TAG_THEME_SOURCES
+        assert merge_themes(source, ["from-the-title"], ["c", "d"]) == ("c", "d")
+
+
+def test_a_model_that_gives_no_theme_changes_nothing():
+    assert merge_themes("devto", ["a"], []) == ("a",)
+    assert merge_themes("hackernews", ["a"], []) == ("a",)
+
+
+def test_a_pain_whose_themes_come_from_tags_keeps_them_too(db_session):
+    pain = add(db_session, 1, type="pain", themes=("pdf", "cli"))
+    pain.source = "tool_requests"  # a Stack Overflow question: its themes are its tags
+    db_session.commit()
+
+    label_pending_signals(
+        db_session, FakeLLM({"labels": [label(1, ["document-processing"], "new_tool")]}),
+        batch_size=10, max_signals=10, now=NOW,
+    )
+
+    db_session.refresh(pain)
+    assert pain.themes == ["pdf", "cli", "document-processing"]
 
 
 def test_a_kind_read_from_the_issue_labels_is_not_overridden(db_session):

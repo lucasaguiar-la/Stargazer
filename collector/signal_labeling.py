@@ -4,8 +4,10 @@ The heuristics (`collector/signals/themes.py`, `pain_kinds.py`) give every signa
 themes from its own tags and a pain kind from its issue labels. This refines them
 with a model that reads the title as well, after each collection:
 
-- `themes` are replaced by the model's (validated: canonical spelling, no languages,
-  no generic tags, a few at most). If the model gives none, the heuristic ones stay.
+- `themes`: the model's are validated (canonical spelling, no languages, no generic tags,
+  a few at most) and then merged with the heuristic ones (`merge_themes`). Where the
+  heuristic themes are the item's own tags they are kept and the model's are added to them;
+  elsewhere the model's replace them. If the model gives none, the heuristic ones stay.
 - `pain_kind` is filled only for pains the labels left unclassified. A kind read from
   the labels is deterministic and is never overridden.
 - `labeled_at` marks the signal as done, and the upsert then stops overwriting its
@@ -54,6 +56,14 @@ VOCABULARY_MIN_SIGNALS = 3
 _THEME_SHAPE = re.compile(r"[a-z0-9][a-z0-9.+#-]{0,39}")
 
 PAIN_KINDS = [kind.value for kind in PainKind]
+
+# Sources whose heuristic themes are the item's own tags or topics: what its author or the
+# site said about it, which the model has no reason to drop (measured on
+# tests/fixtures/theme_signals.json: replacing them lost themes the tags had). The others
+# have themes read from the title, or none at all, and there the model decides.
+TAG_THEME_SOURCES = frozenset(
+    {"github", "devto", "stackoverflow", "stackoverflow_unanswered", "tool_requests"}
+)
 
 SYSTEM_PROMPT = """\
 You label items from public developer sites (GitHub repositories and issues, Stack \
@@ -203,9 +213,22 @@ def request_labels(
     return labels
 
 
+def merge_themes(source: str, heuristic: Sequence[str], model: Sequence[str]) -> tuple[str, ...]:
+    """The themes a signal ends up with, given the heuristic ones and the model's.
+
+    A source whose heuristic themes come from its tags keeps them and gets the model's added
+    (the tags' first); any other source takes the model's. A model that gave none changes nothing.
+    """
+    if not model:
+        return tuple(heuristic)
+    if source in TAG_THEME_SOURCES:
+        return tuple(dict.fromkeys([*heuristic, *model]))
+    return tuple(model)
+
+
 def apply_label(record: SignalRecord, label: Label, now: datetime) -> None:
     if label.themes:
-        record.themes = list(label.themes)
+        record.themes = list(merge_themes(record.source, record.themes or [], label.themes))
     # What the labels of the issue say is deterministic and wins over the model's reading.
     if record.signal_type == "pain" and record.pain_kind is None and label.pain_kind:
         record.pain_kind = label.pain_kind.value
