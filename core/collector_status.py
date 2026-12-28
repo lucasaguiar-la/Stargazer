@@ -5,24 +5,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings as default_settings
+from core import signal_sources
 from core.redact import redact_secrets
 from db.models import CollectorRun
 
-# (source, interval setting) for every source the collector can run.
+# (source, interval setting) for every source the collector can run: the language
+# collection, the job market and each signal source (core/signal_sources.py).
 SOURCES = [
     ("github", "collect_interval_hours"),
     ("adzuna", "market_collect_interval_hours"),
     ("remoteok", "market_collect_interval_hours"),
-    ("signals:github", "signals_collect_interval_hours"),
-    ("signals:github_issues", "signals_collect_interval_hours"),
-    ("signals:stackoverflow", "signals_collect_interval_hours"),
-    ("signals:stackoverflow_unanswered", "signals_collect_interval_hours"),
-    ("signals:hackernews", "signals_collect_interval_hours"),
-    ("signals:hackernews_ask", "signals_collect_interval_hours"),
-    ("signals:tool_requests", "signals_collect_interval_hours"),
-    ("signals:devto", "signals_collect_interval_hours"),
-    ("signals:reddit", "signals_collect_interval_hours"),
-]
+] + [(f"signals:{name}", "signals_collect_interval_hours") for name in signal_sources.SOURCES]
 
 SUCCESS_STATUSES = ("success", "partial")
 
@@ -35,7 +28,7 @@ def _aware(value: Optional[datetime]) -> Optional[datetime]:
 
 def is_enabled(source: str, cfg: Settings) -> bool:
     if source.startswith("signals:"):
-        return bool(getattr(cfg, f"signals_{source.split(':', 1)[1]}_enabled", False))
+        return signal_sources.is_enabled(source.split(":", 1)[1], cfg)
     if source == "adzuna":
         return bool(cfg.adzuna_app_id and cfg.adzuna_app_key)
     return True
