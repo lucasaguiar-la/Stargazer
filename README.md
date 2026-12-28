@@ -82,6 +82,8 @@ You can get these for free at [developer.adzuna.com](https://developer.adzuna.co
 
 The `.env` stays out of the images: `.dockerignore` keeps it, the database dumps, `.venv`, `.git` and the frontend out of the backend's build context (and `node_modules` and `dist` out of the frontend's), and the compose file hands the variables to the containers when they start. After changing those files, rebuild with `docker compose build`.
 
+The API and the collector both get the whole `.env` (`env_file`), and the compose file sets only `DATABASE_URL`, pointed at the postgres service. A variable left out of `.env` takes its default from `config/settings.py`, the only place the defaults are written, so a new setting needs no change to the compose file. After editing `.env`, `docker compose up -d` recreates the containers with the new values.
+
 ### 2. Start the containers
 
 ```bash

@@ -82,6 +82,8 @@ Você consegue essas credenciais de graça em [developer.adzuna.com](https://dev
 
 O `.env` fica fora das imagens: o `.dockerignore` deixa ele, os dumps do banco, a `.venv`, o `.git` e o frontend fora do contexto de build do backend (e o `node_modules` e o `dist` fora do contexto do frontend), e o compose entrega as variáveis aos containers quando eles sobem. Depois de mudar esses arquivos, refaça as imagens com `docker compose build`.
 
+A API e o collector recebem o `.env` inteiro (`env_file`), e o compose define só o `DATABASE_URL`, apontado para o serviço do postgres. Uma variável que não está no `.env` fica com o default do `config/settings.py`, o único lugar onde os defaults são escritos, então uma configuração nova não exige mudança no compose. Depois de editar o `.env`, `docker compose up -d` recria os containers com os valores novos.
+
 ### 2. Subir os containers
 
 ```bash
