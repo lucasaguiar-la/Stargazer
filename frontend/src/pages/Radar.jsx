@@ -4,16 +4,9 @@ import { getLanguages, getSignalsPains, getSignalsRising, getSignalsTrending } f
 import EmptyState from '../components/EmptyState'
 import PageHeader from '../components/PageHeader'
 import ThemeList from '../components/radar/ThemeList'
-import {
-  ErrorState,
-  LanguageSelect,
-  Loading,
-  PainRow,
-  RisingRow,
-  fmtNumber,
-  timeAgo,
-  useFetch,
-} from './Signals'
+import { useFetch } from '../hooks/useFetch'
+import { fmtNumber, timeAgo } from '../lib/format'
+import { ErrorState, LanguageSelect, Loading, PainRow, RisingRow } from './Signals'
 
 const WINDOW_DAYS = 7
 const THEMES = 6

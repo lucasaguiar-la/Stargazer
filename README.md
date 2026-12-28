@@ -321,6 +321,8 @@ stargazer/
 │   ├── src/
 │   │   ├── api/          # client.js: fetch helpers for the API
 │   │   ├── components/   # Navbar, RepoCard, HistoryChart, badges...
+│   │   ├── hooks/        # useFetch: loading, error and retry of a request
+│   │   ├── lib/          # format.js: numbers, scores, speeds and "há 3 dias" in pt-BR
 │   │   └── pages/        # Home, Radar, Explorar (Ranking, Trending, Reports), Signals, RepoDetail, Search
 │   ├── Dockerfile
 │   └── nginx.conf

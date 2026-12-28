@@ -1,5 +1,7 @@
 // Status por fonte do collector (dados de GET /collector/status → sources).
 
+import { fmtNumber } from '../lib/format'
+
 const GROUPS = [
   { title: 'Repositórios', match: (s) => s === 'github' },
   { title: 'Sinais', match: (s) => s.startsWith('signals:') },
@@ -142,7 +144,7 @@ function SourceCard({ source }) {
           <Row label="Última execução">
             {run ? relative(run.finished_at ?? run.started_at) : '—'}
             {run?.items_collected != null && (
-              <span className="text-soft"> · {run.items_collected.toLocaleString('pt-BR')} itens</span>
+              <span className="text-soft"> · {fmtNumber(run.items_collected)} itens</span>
             )}
           </Row>
           <Row label="Último sucesso">{relative(source.last_success_at)}</Row>

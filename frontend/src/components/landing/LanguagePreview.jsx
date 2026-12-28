@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getRanking, getRepositoryHistory } from '../../api/client'
 import { exploreUrl } from '../../links'
+import { fmtNumber } from '../../lib/format'
 import { LanguageDot } from '../LanguageBadge'
 import Spinner from '../Spinner'
 
@@ -103,7 +104,7 @@ export default function LanguagePreview({ languages, loading }) {
       </div>
 
       <p className="text-xs text-soft mb-3 font-mono">
-        {current.repository_count.toLocaleString('pt-BR')} repositórios
+        {fmtNumber(current.repository_count)} repositórios
         {current.demand_score != null && (
           <span title="Demanda no mercado de trabalho (0-100): percentil da stack entre as fontes de vagas">
             {' '}· demanda de vagas {Math.round(current.demand_score * 100)}/100
@@ -131,7 +132,7 @@ export default function LanguagePreview({ languages, loading }) {
                 </span>
                 <Sparkline points={points} highlight={i === leader} />
                 <span className="font-mono text-xs text-soft tabular sm:w-20 text-right shrink-0">
-                  ★ {repo.latest_snapshot?.stars_count?.toLocaleString('pt-BR') ?? '—'}
+                  ★ {fmtNumber(repo.latest_snapshot?.stars_count)}
                 </span>
               </Link>
             </li>
