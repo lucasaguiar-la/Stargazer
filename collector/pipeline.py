@@ -7,12 +7,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from collector.github_client import GitHubClient, RateLimitError
+from collector.run_tracker import finish_run, start_run
 from core.languages import get_active_languages
 from config.settings import settings
 from core.metrics import get_stars_delta
 from core.redact import redact_secrets
 from core.transformer import calculate_engagement_score
-from db.models import CollectorRun, Repository, RepositorySnapshot
+from db.models import Repository, RepositorySnapshot
 from db.session import SessionLocal
 
 logger = logging.getLogger("stargazer.collector")
@@ -129,9 +130,7 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
         client = GitHubClient()
 
     db: Session = SessionLocal()
-    run = CollectorRun(source="github", language=language, status="running")
-    db.add(run)
-    db.commit()
+    run_id = start_run("github", language)
 
     collected = 0
     updated = 0
@@ -178,14 +177,17 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
             raise RuntimeError(f"all {failed} repositories failed, the first: {first_error}")
 
         elapsed = round(time.time() - start_time, 2)
-        run.status = "partial" if failed else "success"
-        if failed:
-            run.error_message = f"{failed} of {len(repos)} repositories failed, the first: {first_error}"[:2000]
-        run.repos_collected = collected
-        run.items_collected = collected
-        run.repos_updated = updated
-        run.finished_at = datetime.now(tz=timezone.utc)
-        db.commit()
+        finish_run(
+            run_id,
+            "partial" if failed else "success",
+            items=collected,
+            error=(
+                f"{failed} of {len(repos)} repositories failed, the first: {first_error}"
+                if failed
+                else None
+            ),
+            extra={"repos_collected": collected, "repos_updated": updated},
+        )
 
         logger.info(
             "Collection finished for %s: %d repos (%d already known, %d failed) in %.2fs",
@@ -201,10 +203,7 @@ def collect_language(language: str, client: Optional[GitHubClient] = None) -> di
 
     except Exception as exc:
         db.rollback()
-        run.status = "error"
-        run.error_message = redact_secrets(str(exc))[:2000]
-        run.finished_at = datetime.now(tz=timezone.utc)
-        db.commit()
+        finish_run(run_id, "error", error=str(exc))
         logger.error("Collection failed for %s: %s", language, exc)
         raise
     finally:

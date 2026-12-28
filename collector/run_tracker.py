@@ -39,7 +39,9 @@ def finish_run(
     status: str,
     items: Optional[int] = None,
     error: Optional[str] = None,
+    extra: Optional[dict] = None,
 ) -> None:
+    """Close a run. `extra` sets other columns of the row (e.g. `repos_updated`)."""
     if run_id is None:
         return
     try:
@@ -53,6 +55,7 @@ def finish_run(
                     items_collected=items,
                     error_message=redact_secrets(error)[:MAX_ERROR_LENGTH] if error else None,
                     finished_at=datetime.now(tz=timezone.utc),
+                    **(extra or {}),
                 )
             )
             db.commit()
