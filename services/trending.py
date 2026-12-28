@@ -6,7 +6,6 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings as default_settings
-from core.market_demand import compute_demand, market_config_from_settings
 from core.signal_scoring import ScoringConfig, SignalPoint, score_topics
 from core.signal_sources import (
     cumulative_sources,
@@ -17,8 +16,8 @@ from core.signal_sources import (
 from core.signal_velocity import ESTIMATED, growth_speed
 from core.themes import normalize_theme, theme_categories
 from core.title_dedup import near_duplicates
-from db.queries.market import latest_readings
 from db.queries.signals import window_series
+from services import market
 
 
 def repeated_signals(entries: list[dict], threshold: float) -> dict[int, int]:
@@ -165,7 +164,7 @@ def trending_topics(
     topics = result["topics"]
     stack_demand = None
     if language:
-        demand = compute_demand(latest_readings(db), market_config_from_settings(cfg))["stacks"]
+        demand = market.stack_demand(db, cfg)["stacks"]
         stack_demand = {
             "language": language,
             "demand_score": (demand.get(language) or {}).get("demand_score"),

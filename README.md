@@ -310,7 +310,7 @@ A source that is enabled but missing credentials shows up as `skipped`. To add a
 ```
 stargazer/
 ├── api/                  # FastAPI: thin routers (validate, call a service, shape the answer), schemas
-├── services/             # Use cases shared by the API and the collector: trending themes, rising repositories
+├── services/             # Use cases shared by the API and the collector: trending themes, rising repositories, market demand
 ├── collector/            # ETL: github_client, market_client, pipeline, market_pipeline, scheduler
 │   └── signals/          # Source adapters (github, github_issues, hackernews, devto, stackoverflow, reddit and the pain sources stackoverflow_unanswered, hackernews_ask, tool_requests), registry of the adapters and pipeline
 ├── core/                 # Domain logic without a database: themes, pain kinds, signal sources, scoring, velocity, market demand

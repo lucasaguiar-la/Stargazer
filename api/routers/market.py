@@ -5,9 +5,7 @@ from sqlalchemy.orm import Session
 
 from api.dependencies import get_db
 from api.schemas.market import DemandOut
-from config.settings import settings
-from core.market_demand import compute_demand, market_config_from_settings
-from db.queries.market import latest_readings
+from services.market import stack_demand
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -20,7 +18,7 @@ def market_demand(db: Session = Depends(get_db)) -> DemandOut:
     that source; sources are averaged with weights (RemoteOK weighs less and
     needs a minimum sample). `demand_score` is null when no source is usable.
     """
-    result = compute_demand(latest_readings(db), market_config_from_settings(settings))
+    result = stack_demand(db)
     stacks = [
         {"language": lang, **info}
         for lang, info in result["stacks"].items()

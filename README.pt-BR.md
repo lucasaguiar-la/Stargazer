@@ -310,7 +310,7 @@ Uma fonte ligada sem credenciais aparece como `skipped` na coleta. Para criar um
 ```
 stargazer/
 ├── api/                  # FastAPI: routers finos (validam, chamam um service, montam a resposta), schemas
-├── services/             # Casos de uso usados pela API e pelo collector: temas em alta, repositórios em ascensão
+├── services/             # Casos de uso usados pela API e pelo collector: temas em alta, repositórios em ascensão, demanda de mercado
 ├── collector/            # ETL: github_client, market_client, pipeline, market_pipeline, scheduler
 │   └── signals/          # Adaptadores de fonte (github, github_issues, hackernews, devto, stackoverflow, reddit e as fontes de dor stackoverflow_unanswered, hackernews_ask, tool_requests), registro dos adaptadores e pipeline
 ├── core/                 # Lógica de domínio sem banco: temas, tipos de dor, fontes de sinais, scoring, velocity, demanda de mercado
