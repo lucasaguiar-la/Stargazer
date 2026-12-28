@@ -1,7 +1,7 @@
 {
   "name": "Stargazer",
   "short_name": "Stargazer",
-  "description": "Radar de repositórios e tendências para quem faz código.",
+  "description": "Temas e repositórios em alta no código aberto.",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#12151C",

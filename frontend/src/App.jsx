@@ -7,6 +7,8 @@ import Explorar, { ExploreRedirect } from './pages/Explorar'
 import RepoDetail from './pages/RepoDetail'
 import Search from './pages/Search'
 import Signals from './pages/Signals'
+import Status from './pages/Status'
+import NotFound from './pages/NotFound'
 
 export default function App() {
   return (
@@ -21,10 +23,12 @@ export default function App() {
           <Route path="/signals" element={<Signals />} />
           <Route path="/repo/:id" element={<RepoDetail />} />
           <Route path="/search" element={<Search />} />
+          <Route path="/status" element={<Status />} />
           {/* Old addresses, now tabs of Explorar. */}
           <Route path="/ranking/:language" element={<ExploreRedirect tab="ranking" />} />
           <Route path="/trending" element={<ExploreRedirect tab="trending" />} />
           <Route path="/reports" element={<ExploreRedirect tab="reports" />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />

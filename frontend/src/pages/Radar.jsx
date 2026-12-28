@@ -24,7 +24,7 @@ function Section({ title, hint, to, note, children }) {
           <p className="text-sm text-soft mt-1 max-w-2xl">{hint}</p>
         </div>
         <Link to={to} className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
-          Ver tudo →
+          Ver tudo
         </Link>
       </div>
       {children}
@@ -111,13 +111,13 @@ function Pains({ language }) {
   if (data && pains.length > 0) {
     note =
       checked.length > 0
-        ? `Ordenadas da menos para a mais disputada no GitHub (repositórios ativos que citam a palavra). ${fmtNumber(total)} dores no total, coletadas ${timeAgo(data.meta?.last_collected_at)}.`
-        : 'O espaço livre ainda não foi checado para estas dores: ele chega depois do próximo ciclo de coleta.'
+        ? `Do menos para o mais disputado no GitHub (repositórios ativos que citam a palavra). ${fmtNumber(total)} problemas no total, coletados ${timeAgo(data.meta?.last_collected_at)}.`
+        : 'A concorrência destes problemas ainda não foi checada. Isso acontece depois do próximo ciclo de coleta.'
   }
 
   return (
     <Section
-      title="Dores com espaço livre"
+      title="Problemas com pouca concorrência"
       hint="Pedidos de feature, perguntas sem resposta e pedidos de ferramenta, com o quanto o GitHub já cobre o assunto."
       to="/signals?tab=pains"
       note={note}
@@ -128,8 +128,8 @@ function Pains({ language }) {
         <ErrorState onRetry={retry} />
       ) : shown.length === 0 ? (
         <EmptyState
-          message="Nenhuma dor encontrada."
-          hint="As dores vêm de issues abertas, perguntas sem resposta e pedidos de ferramenta. Verifique se as fontes estão habilitadas."
+          message="Nenhum problema encontrado."
+          hint="Os problemas vêm de issues abertas, perguntas sem resposta e pedidos de ferramenta. Verifique se as fontes estão habilitadas."
         />
       ) : (
         <div className="grid gap-3">
@@ -156,7 +156,7 @@ export default function Radar() {
     <div className="space-y-12">
       <PageHeader
         title="Radar da semana"
-        hint="O que subiu nos últimos 7 dias, e onde há dor com pouca concorrência."
+        hint="O que subiu nos últimos 7 dias e os problemas que pouca gente está resolvendo."
       >
         <LanguageSelect languages={languages} value={language} onChange={setLanguage} />
       </PageHeader>

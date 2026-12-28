@@ -99,9 +99,9 @@ body {
   .card {
     @apply bg-card border border-edge rounded-card;
   }
-  /* Small uppercase caption in the data font. */
+  /* Small caption for table headers and field names. */
   .label {
-    @apply font-mono text-xs uppercase tracking-[0.1em] text-soft;
+    @apply text-xs font-medium text-soft;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-button text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
