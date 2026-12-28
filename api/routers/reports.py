@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from api.dependencies import get_db
 from api.schemas.report import ReportGenerateRequest, ReportOut, TrendingOut
 from api.security import require_admin
-from collector.report_generator import generate_report, run_monthly_reports, run_weekly_reports
+from collector.report_generator import generate_report, run_reports
 from db.models import Report, Repository
 from db.queries.repositories import latest_repository_snapshots
 
@@ -70,13 +70,11 @@ def get_trending(
     }
 
 
-@router.get("/weekly", response_model=ReportOut)
-def get_weekly_report(
-    language: Optional[str] = None,
-    period: Optional[date] = None,
-    db: Session = Depends(get_db),
-):
-    stmt = select(Report).where(Report.report_type == "weekly")
+def _latest_report(
+    db: Session, report_type: str, language: Optional[str], period: Optional[date]
+) -> ReportOut:
+    """The report of `period` (its first day), or the newest one; 404 when there is none."""
+    stmt = select(Report).where(Report.report_type == report_type)
     if language:
         stmt = stmt.where(Report.language == language.lower())
     if period:
@@ -86,8 +84,17 @@ def get_weekly_report(
 
     report = db.scalar(stmt.limit(1))
     if not report:
-        raise HTTPException(status_code=404, detail="No weekly report found.")
+        raise HTTPException(status_code=404, detail=f"No {report_type} report found.")
     return ReportOut.model_validate(report)
+
+
+@router.get("/weekly", response_model=ReportOut)
+def get_weekly_report(
+    language: Optional[str] = None,
+    period: Optional[date] = None,
+    db: Session = Depends(get_db),
+):
+    return _latest_report(db, "weekly", language, period)
 
 
 @router.get("/monthly", response_model=ReportOut)
@@ -96,18 +103,7 @@ def get_monthly_report(
     period: Optional[date] = None,
     db: Session = Depends(get_db),
 ):
-    stmt = select(Report).where(Report.report_type == "monthly")
-    if language:
-        stmt = stmt.where(Report.language == language.lower())
-    if period:
-        stmt = stmt.where(Report.period_start == period)
-    else:
-        stmt = stmt.order_by(Report.period_start.desc())
-
-    report = db.scalar(stmt.limit(1))
-    if not report:
-        raise HTTPException(status_code=404, detail="No monthly report found.")
-    return ReportOut.model_validate(report)
+    return _latest_report(db, "monthly", language, period)
 
 
 @router.post("/generate", status_code=201, dependencies=[Depends(require_admin)])
@@ -115,10 +111,7 @@ def trigger_report_generation(payload: ReportGenerateRequest):
     """Generate a report now. Needs the `X-Admin-Token` header: the scheduler already
     writes them every week and month, and generating one for every language is heavy."""
     if payload.all_languages:
-        if payload.report_type == "weekly":
-            run_weekly_reports()
-        else:
-            run_monthly_reports()
+        run_reports(payload.report_type)
         return {"status": "ok", "report_type": payload.report_type, "scope": "all_languages"}
 
     language = payload.language.lower() if payload.language else None

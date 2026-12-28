@@ -129,17 +129,18 @@ def generate_report(report_type: str, language: str | None = None) -> bool:
         db.close()
 
 
-def run_weekly_reports():
-    logger.info("Generating weekly reports...")
+def run_reports(report_type: str) -> None:
+    """Generate a `report_type` report for each configured language, then one for all."""
+    logger.info("Generating %s reports...", report_type)
     for lang in get_active_languages():
-        generate_report("weekly", lang)
-    generate_report("weekly", None)
-    logger.info("Weekly reports done.")
+        generate_report(report_type, lang)
+    generate_report(report_type, None)
+    logger.info("%s reports done.", report_type.capitalize())
 
 
-def run_monthly_reports():
-    logger.info("Generating monthly reports...")
-    for lang in get_active_languages():
-        generate_report("monthly", lang)
-    generate_report("monthly", None)
-    logger.info("Monthly reports done.")
+def run_weekly_reports() -> None:
+    run_reports("weekly")
+
+
+def run_monthly_reports() -> None:
+    run_reports("monthly")
