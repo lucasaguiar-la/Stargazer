@@ -9,7 +9,7 @@ from config.settings import settings
 logger = logging.getLogger("stargazer.llm")
 
 PROVIDERS = ("anthropic", "gemini")
-DEFAULT_MODELS = {"anthropic": "claude-haiku-5-5", "gemini": "gemini-2.5-flash"}
+DEFAULT_MODELS = {"anthropic": "claude-haiku-5-5", "gemini": "gemini-3.5-flash-lite"}
 
 
 def build_llm_client() -> Optional[LLMClient]:
