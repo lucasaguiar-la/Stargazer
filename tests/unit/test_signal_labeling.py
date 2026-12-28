@@ -4,7 +4,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from ai.llm import LLMError, LLMErrorKind
+from ai.llm import FakeLLM, LLMError, LLMErrorKind
 from collector import signal_labeling
 from collector.signal_labeling import (
     LABEL_SCHEMA,
@@ -20,24 +20,6 @@ from config.settings import settings
 from db.models import CollectorRun, SignalRecord
 
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
-
-
-class StubLLM:
-    """Answers each call from `answer(system, user)`; records the calls."""
-
-    provider = "stub"
-    model = "stub-model"
-
-    def __init__(self, answer):
-        self.answer = answer
-        self.calls = []
-
-    def complete_json(self, *, system, user, schema, max_tokens):
-        self.calls.append({"system": system, "user": user, "schema": schema, "max_tokens": max_tokens})
-        result = self.answer(len(self.calls), user)
-        if isinstance(result, Exception):
-            raise result
-        return result
 
 
 def label(id, themes=("cli",), pain_kind="none"):
@@ -115,7 +97,7 @@ def test_at_most_six_themes_and_only_from_a_list():
 
 
 def test_labels_for_ids_that_were_not_sent_or_repeated_are_dropped():
-    llm = StubLLM(
+    llm = FakeLLM(
         lambda n, user: {
             "labels": [
                 label(1, ["cli"], "new_tool"),
@@ -136,8 +118,8 @@ def test_labels_for_ids_that_were_not_sent_or_repeated_are_dropped():
 
 
 def test_an_answer_without_labels_gives_no_labels():
-    assert request_labels(StubLLM(lambda n, u: {"labels": "nope"}), [item(1)], []) == {}
-    assert request_labels(StubLLM(lambda n, u: {}), [item(1)], []) == {}
+    assert request_labels(FakeLLM(lambda n, u: {"labels": "nope"}), [item(1)], []) == {}
+    assert request_labels(FakeLLM(lambda n, u: {}), [item(1)], []) == {}
 
 
 def test_the_schema_closes_the_pain_kinds():
@@ -151,7 +133,7 @@ def test_the_schema_closes_the_pain_kinds():
 def test_the_labels_are_stored_and_the_signals_marked(db_session):
     pain = add(db_session, 1, type="pain")
     trend = add(db_session, 2, type="trend")
-    llm = StubLLM(
+    llm = FakeLLM(
         lambda n, u: {
             "labels": [
                 label(pain.id, ["browser-automation", "python"], "new_tool"),
@@ -171,7 +153,7 @@ def test_the_labels_are_stored_and_the_signals_marked(db_session):
 
 def test_a_kind_read_from_the_issue_labels_is_not_overridden(db_session):
     pain = add(db_session, 1, pain_kind="maintenance")
-    llm = StubLLM(lambda n, u: {"labels": [label(pain.id, ["cli"], "new_tool")]})
+    llm = FakeLLM(lambda n, u: {"labels": [label(pain.id, ["cli"], "new_tool")]})
     label_pending_signals(db_session, llm, batch_size=10, max_signals=10, now=NOW)
     db_session.refresh(pain)
     assert pain.pain_kind == "maintenance"
@@ -179,7 +161,7 @@ def test_a_kind_read_from_the_issue_labels_is_not_overridden(db_session):
 
 def test_no_themes_from_the_model_keeps_the_heuristic_ones(db_session):
     pain = add(db_session, 1, themes=("docker",))
-    llm = StubLLM(lambda n, u: {"labels": [label(pain.id, ["python", "webdev"], "none")]})
+    llm = FakeLLM(lambda n, u: {"labels": [label(pain.id, ["python", "webdev"], "none")]})
     label_pending_signals(db_session, llm, batch_size=10, max_signals=10, now=NOW)
     db_session.refresh(pain)
     assert pain.themes == ["docker"] and pain.labeled_at is not None
@@ -187,7 +169,7 @@ def test_no_themes_from_the_model_keeps_the_heuristic_ones(db_session):
 
 def test_signals_already_labelled_are_not_sent_again(db_session):
     add(db_session, 1, labeled_at=NOW)
-    llm = StubLLM(lambda n, u: {"labels": []})
+    llm = FakeLLM(lambda n, u: {"labels": []})
     result = label_pending_signals(db_session, llm, batch_size=10, max_signals=10, now=NOW)
     assert llm.calls == [] and result.labeled == 0
 
@@ -195,7 +177,7 @@ def test_signals_already_labelled_are_not_sent_again(db_session):
 def test_pains_go_first_and_the_cycle_has_a_ceiling(db_session):
     trend = add(db_session, 1, type="trend", metric=1000)
     pains = [add(db_session, n, type="pain", metric=n) for n in (2, 3, 4)]
-    llm = StubLLM(lambda n, user: {"labels": []})
+    llm = FakeLLM(lambda n, user: {"labels": []})
     result = label_pending_signals(db_session, llm, batch_size=2, max_signals=3, now=NOW)
 
     sent = " ".join(call["user"] for call in llm.calls)
@@ -207,7 +189,7 @@ def test_pains_go_first_and_the_cycle_has_a_ceiling(db_session):
 
 def test_max_zero_labels_nothing(db_session):
     add(db_session, 1)
-    llm = StubLLM(lambda n, u: {"labels": []})
+    llm = FakeLLM(lambda n, u: {"labels": []})
     label_pending_signals(db_session, llm, batch_size=10, max_signals=0, now=NOW)
     assert llm.calls == []
 
@@ -216,7 +198,7 @@ def test_the_vocabulary_is_the_themes_in_use(db_session):
     for n in range(3):
         add(db_session, n, themes=("fastapi", "cli"))
     add(db_session, 9, themes=("rare",))
-    seen = StubLLM(lambda n, u: {"labels": []})
+    seen = FakeLLM(lambda n, u: {"labels": []})
     label_pending_signals(db_session, seen, batch_size=10, max_signals=10, now=NOW)
     vocabulary = seen.calls[0]["user"].split("<vocabulary>\n")[1].split("\n</vocabulary>")[0]
     assert "fastapi" in vocabulary and "cli" in vocabulary and "rare" not in vocabulary
@@ -232,7 +214,7 @@ def test_a_batch_the_model_cannot_answer_is_retried_one_by_one(db_session):
             return LLMError("stub", LLMErrorKind.BAD_OUTPUT)
         return {"labels": [label(r.id, ["web"]) for r in records if '"id":%d' % r.id in sent]}
 
-    llm = StubLLM(answer)
+    llm = FakeLLM(answer)
     result = label_pending_signals(db_session, llm, batch_size=3, max_signals=10, now=NOW)
 
     assert (result.labeled, result.unlabelable, result.aborted) == (2, 1, None)
@@ -248,7 +230,7 @@ def test_a_batch_the_model_cannot_answer_is_retried_one_by_one(db_session):
 def test_a_provider_problem_stops_the_cycle(db_session, kind):
     first = add(db_session, 1, metric=9)
     add(db_session, 2, metric=1)
-    llm = StubLLM(lambda n, u: LLMError("stub", kind, 401))
+    llm = FakeLLM(lambda n, u: LLMError("stub", kind, 401))
     result = label_pending_signals(db_session, llm, batch_size=1, max_signals=10, now=NOW)
 
     assert len(llm.calls) == 1  # no point in trying the next batch
@@ -260,7 +242,7 @@ def test_a_provider_problem_stops_the_cycle(db_session, kind):
 def test_a_failure_in_a_later_batch_keeps_the_earlier_ones(db_session):
     a = add(db_session, 1, metric=9)
     add(db_session, 2, metric=1)
-    llm = StubLLM(
+    llm = FakeLLM(
         lambda n, u: {"labels": [label(a.id, ["web"])]}
         if n == 1
         else LLMError("stub", LLMErrorKind.UNAVAILABLE)
@@ -312,12 +294,12 @@ def test_a_cycle_labels_and_records_one_run(cycle, monkeypatch):
     with cycle() as db:
         pain = add(db, 1)
         pain_id = pain.id
-    llm = StubLLM(lambda n, u: {"labels": [label(pain_id, ["web"], "extension")]})
+    llm = FakeLLM(lambda n, u: {"labels": [label(pain_id, ["web"], "extension")]})
     monkeypatch.setattr(signal_labeling, "build_llm_client", lambda: llm)
 
     summary = label_signals()
 
-    assert summary["labeled"] == 1 and summary["remaining"] == 0 and summary["model"] == "stub-model"
+    assert summary["labeled"] == 1 and summary["remaining"] == 0 and summary["model"] == "fake-model"
     (run,) = runs(cycle)
     assert (run.status, run.items_collected, run.error_message) == ("success", 1, None)
     with cycle() as db:
@@ -328,7 +310,7 @@ def test_a_cycle_labels_and_records_one_run(cycle, monkeypatch):
 def test_a_rejected_key_is_an_error_run_without_the_key(cycle, monkeypatch):
     with cycle() as db:
         add(db, 1)
-    llm = StubLLM(lambda n, u: LLMError("anthropic", LLMErrorKind.REJECTED, 401))
+    llm = FakeLLM(lambda n, u: LLMError("anthropic", LLMErrorKind.REJECTED, 401))
     monkeypatch.setattr(signal_labeling, "build_llm_client", lambda: llm)
 
     label_signals()
@@ -339,7 +321,7 @@ def test_a_rejected_key_is_an_error_run_without_the_key(cycle, monkeypatch):
 
 
 def test_a_database_failure_does_not_propagate(cycle, monkeypatch):
-    llm = StubLLM(lambda n, u: {"labels": []})
+    llm = FakeLLM(lambda n, u: {"labels": []})
     monkeypatch.setattr(signal_labeling, "build_llm_client", lambda: llm)
 
     def boom(*args, **kwargs):
