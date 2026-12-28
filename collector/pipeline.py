@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from collector.github_client import GitHubClient, RateLimitError
-from collector.languages import get_active_languages
+from core.languages import get_active_languages
 from config.settings import settings
 from core.metrics import get_stars_delta
 from core.redact import redact_secrets

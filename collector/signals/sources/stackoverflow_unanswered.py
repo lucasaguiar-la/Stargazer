@@ -4,9 +4,9 @@ from typing import Optional
 
 import requests
 
-from collector.signals.base import Signal, SignalSource, SignalType, from_timestamp
+from collector.signals.base import Signal, SignalSource, from_timestamp
 from collector.signals.stackexchange import get_questions
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 from config.settings import settings
 
 
@@ -20,8 +20,6 @@ class StackOverflowUnansweredSource(SignalSource):
     """
 
     name = "stackoverflow_unanswered"
-    signal_type = SignalType.PAIN
-    in_topic_analytics = False
 
     def __init__(
         self,

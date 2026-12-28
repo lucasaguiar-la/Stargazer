@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from collector.signals.registry import cumulative_sources
+from core.signal_sources import cumulative_sources
 from core.signal_scoring import ScoringConfig, SignalPoint, score_topics
 from core.signal_velocity import ESTIMATED, MEASURED, growth_speed, velocity_per_day
 from datetime import datetime, timedelta, timezone

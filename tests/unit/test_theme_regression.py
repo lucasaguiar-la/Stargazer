@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import GENERIC_THEMES, KNOWN_LANGUAGE_TAGS, extract_themes, normalize_theme
+from core.themes import GENERIC_THEMES, KNOWN_LANGUAGE_TAGS, extract_themes, normalize_theme
 
 FIXTURE = json.loads((Path(__file__).parent.parent / "fixtures" / "theme_signals.json").read_text())
 SIGNALS = FIXTURE["signals"]

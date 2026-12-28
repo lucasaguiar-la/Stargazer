@@ -8,8 +8,9 @@ import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from enum import Enum
 from typing import ClassVar, Optional, Sequence
+
+from core.signal_sources import SOURCES, SignalType
 
 logger = logging.getLogger("stargazer.signals")
 
@@ -19,12 +20,6 @@ USER_AGENT = "Stargazer (https://github.com/lucasaguiar-la/Stargazer)"
 
 class SourceError(Exception):
     """A source failed for every topic it was asked about."""
-
-
-class SignalType(str, Enum):
-    TREND = "trend"
-    PAIN = "pain"
-    QUESTION = "question"
 
 
 @dataclass(frozen=True)
@@ -49,7 +44,7 @@ class Signal:
     # estimate a growth speed before there are snapshots (GitHub repositories).
     created_at: Optional[datetime] = None
     # What a pain asks for ("new_tool", "extension", "contribution", "maintenance",
-    # see collector/signals/pain_kinds.py); None when unknown or not a pain.
+    # see core/pain_kinds.py); None when unknown or not a pain.
     pain_kind: Optional[str] = None
 
     def __post_init__(self) -> None:
@@ -71,16 +66,22 @@ class SignalSource(ABC):
     """A source of signals. Subclasses implement `fetch_topic`."""
 
     name: ClassVar[str]
+    # What the source is, read from its entry in core/signal_sources.py when the
+    # subclass names a known source (see SourceInfo for what each one means). A
+    # source that isn't listed there (a test double) sets them itself.
     signal_type: ClassVar[SignalType]
-    # True when `metric` only ever accumulates (GitHub stars). Then its growth
-    # speed (per day, from our snapshots) says more than the raw total does.
     cumulative_metric: ClassVar[bool] = False
-    # False keeps the source out of the per-topic analytics (/signals/trending and
-    # /signals/growth): its signals are only listed.
     in_topic_analytics: ClassVar[bool] = True
-    # Why its signals carry no themes (they can't take part in the theme ranking), or
-    # "" when they do (see collector/signals/themes.py).
     no_themes_reason: ClassVar[str] = ""
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        info = SOURCES.get(cls.__dict__.get("name", ""))
+        if info is not None:
+            cls.signal_type = info.signal_type
+            cls.cumulative_metric = info.cumulative_metric
+            cls.in_topic_analytics = info.in_topic_analytics
+            cls.no_themes_reason = info.no_themes_reason
 
     def is_configured(self) -> bool:
         """False when the source can't run (e.g. missing credentials)."""

@@ -154,7 +154,7 @@ class SignalRecord(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     url: Mapped[str] = mapped_column(String(1024), nullable=False)
     tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    # Theme axis (see collector/signals/themes.py); the language axis is the snapshots' topic.
+    # Theme axis (see core/themes.py); the language axis is the snapshots' topic.
     themes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     metric: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     metric_label: Mapped[str] = mapped_column(String(16), nullable=False, default="")
@@ -165,7 +165,7 @@ class SignalRecord(Base):
     # When the item was created upstream (not this row). Only GitHub repositories
     # have it, to estimate a growth speed before there are snapshots.
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    # What a pain asks for (collector/signals/pain_kinds.py); NULL = not read from its labels.
+    # What a pain asks for (core/pain_kinds.py); NULL = not read from its labels.
     pain_kind: Mapped[Optional[str]] = mapped_column(String(16))
     # The keyword whose free space was checked for this pain (collector/pain_free_space.py);
     # the result is the newest `keyword_checks` row of that keyword. NULL = not linked.

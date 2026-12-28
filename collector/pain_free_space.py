@@ -29,10 +29,10 @@ from sqlalchemy.orm import Session
 
 from collector.free_space import check_free_space, stored_check
 from collector.github_client import GitHubClient, RateLimitError, normalize_keyword
-from collector.signals.registry import pain_sources
+from core.signal_sources import pain_sources
 from collector.signals.sources.github_issues import GitHubIssuesSource
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import parse_theme_list, theme_categories
+from core.themes import parse_theme_list, theme_categories
 from config.settings import settings
 from db.signal_queries import PAIN_STALE_AFTER_CYCLES, list_pains, theme_vocabulary
 

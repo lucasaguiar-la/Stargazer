@@ -8,13 +8,12 @@ from collector.github_client import (
     GitHubClient,
     RateLimitError,
     build_issue_search_query,
-    parse_labels,
 )
 from collector.signals import pipeline
 from collector.signals.base import Signal, SignalType
 from collector.signals.sources import GitHubIssuesSource
-from collector.signals.sources.github_issues import owner_of, repository_of
 from config.settings import Settings
+from core.github_text import owner_of, parse_labels, repository_of
 
 TODAY = date(2026, 12, 4)
 

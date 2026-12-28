@@ -8,7 +8,6 @@ from collector.signals.base import (
     USER_AGENT,
     Signal,
     SignalSource,
-    SignalType,
     from_timestamp,
 )
 from collector.signals.sources.hackernews import API_URL, ITEM_URL, title_matches
@@ -25,8 +24,6 @@ class HackerNewsAskSource(SignalSource):
     """
 
     name = "hackernews_ask"
-    signal_type = SignalType.PAIN
-    in_topic_analytics = False
 
     def __init__(self, within_days: Optional[int] = None, min_points: Optional[int] = None) -> None:
         self._within_days = (

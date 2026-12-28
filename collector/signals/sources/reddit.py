@@ -4,7 +4,7 @@ from typing import Optional
 import requests
 
 from collector.market_client import LANGUAGE_KEYWORD_OVERRIDES
-from collector.signals.base import Signal, SignalSource, SignalType, from_timestamp
+from collector.signals.base import Signal, SignalSource, from_timestamp
 from config.settings import settings
 
 TOKEN_URL = "https://www.reddit.com/api/v1/access_token"
@@ -19,8 +19,6 @@ class RedditSource(SignalSource):
     """Pain: top posts of the week complaining about a language."""
 
     name = "reddit"
-    signal_type = SignalType.PAIN
-    no_themes_reason = "a subreddit is not a theme, and posts have no tags"
 
     def __init__(
         self,

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from collector.languages import get_active_languages
+from core.languages import get_active_languages
 from db.models import Report, Repository, RepositorySnapshot
 from db.session import SessionLocal
 

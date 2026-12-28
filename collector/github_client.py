@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 
 from config.settings import settings
+from core.github_text import UNSAFE_LABEL_CHARS_RE, parse_labels
 
 logger = logging.getLogger("stargazer.collector")
 
@@ -70,25 +71,6 @@ HELP_WANTED_QUALIFIERS = {
 }
 MAX_KEYWORD_LENGTH = 60
 _PLAIN_LABEL_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # needs no quotes in a query
-_UNSAFE_LABEL_CHARS_RE = re.compile(r'["\\\x00-\x1f\x7f]')
-
-
-def parse_labels(value: "str | Sequence[str] | None") -> list[str]:
-    """Normalise issue labels from a comma-separated string or a list.
-
-    Unlike repository topics, labels may contain spaces, colons or emoji. Quotes,
-    backslashes and control characters are removed so a label can't break out of
-    its quoted form and change the query. Duplicates are dropped ignoring case.
-    """
-    if not value:
-        return []
-    items = value.split(",") if isinstance(value, str) else value
-    labels: dict[str, str] = {}
-    for item in items:
-        label = _UNSAFE_LABEL_CHARS_RE.sub("", str(item)).strip()
-        if label:
-            labels.setdefault(label.lower(), label)
-    return list(labels.values())
 
 
 def normalize_keyword(raw: object) -> str:
@@ -98,7 +80,7 @@ def normalize_keyword(raw: object) -> str:
     characters turned into spaces and runs of whitespace collapsed. Raises
     `ValueError` for an empty or too long keyword.
     """
-    cleaned = _UNSAFE_LABEL_CHARS_RE.sub(" ", str(raw or "")).replace(":", " ")
+    cleaned = UNSAFE_LABEL_CHARS_RE.sub(" ", str(raw or "")).replace(":", " ")
     keyword = " ".join(cleaned.lower().split())
     if not keyword:
         raise ValueError("keyword must not be empty")

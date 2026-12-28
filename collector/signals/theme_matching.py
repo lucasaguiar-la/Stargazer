@@ -25,7 +25,7 @@ A title match is a guess, so it is kept conservative:
 import re
 from typing import Iterable, Optional
 
-from collector.signals.themes import KNOWN_LANGUAGE_TAGS, SYNONYMS, normalize_theme
+from core.themes import KNOWN_LANGUAGE_TAGS, SYNONYMS, normalize_theme
 
 # Themes that are everyday words or too short to trust in a title. Extend with
 # SIGNALS_THEME_AMBIGUOUS_TERMS.

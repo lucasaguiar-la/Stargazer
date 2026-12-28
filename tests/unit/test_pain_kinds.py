@@ -1,6 +1,6 @@
 import pytest
 
-from collector.signals.pain_kinds import PainKind, classify_pain
+from core.pain_kinds import PainKind, classify_pain
 
 
 @pytest.mark.parametrize(

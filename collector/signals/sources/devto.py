@@ -1,7 +1,7 @@
 import requests
 
-from collector.signals.base import USER_AGENT, Signal, SignalSource, SignalType, from_iso
-from collector.signals.themes import extract_themes
+from collector.signals.base import USER_AGENT, Signal, SignalSource, from_iso
+from core.themes import extract_themes
 from config.settings import settings
 
 API_URL = "https://dev.to/api/articles"
@@ -17,7 +17,6 @@ class DevToSource(SignalSource):
     """Trend: the most reacted-to dev.to articles tagged with a language (API v1)."""
 
     name = "devto"
-    signal_type = SignalType.TREND
 
     def __init__(self, window_days: int | None = None) -> None:
         self._window_days = settings.devto_window_days if window_days is None else window_days

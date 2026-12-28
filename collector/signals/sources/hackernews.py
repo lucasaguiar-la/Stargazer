@@ -10,12 +10,11 @@ from collector.signals.base import (
     USER_AGENT,
     Signal,
     SignalSource,
-    SignalType,
     from_timestamp,
     logger,
 )
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import parse_theme_list
+from core.themes import parse_theme_list
 from config.settings import settings
 
 API_URL = "https://hn.algolia.com/api/v1/search"
@@ -70,7 +69,6 @@ class HackerNewsSource(SignalSource):
     """
 
     name = "hackernews"
-    signal_type = SignalType.TREND
 
     def __init__(
         self,

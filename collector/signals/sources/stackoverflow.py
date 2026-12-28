@@ -4,9 +4,9 @@ from typing import Optional
 
 import requests
 
-from collector.signals.base import Signal, SignalSource, SignalType, from_timestamp
+from collector.signals.base import Signal, SignalSource, from_timestamp
 from collector.signals.stackexchange import get_questions
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 from config.settings import settings
 
 
@@ -14,7 +14,6 @@ class StackOverflowSource(SignalSource):
     """Question: the most-voted recent questions tagged with a language."""
 
     name = "stackoverflow"
-    signal_type = SignalType.QUESTION
 
     def __init__(
         self, api_key: Optional[str] = None, window_days: Optional[int] = None

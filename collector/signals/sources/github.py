@@ -3,10 +3,10 @@ from collections import Counter
 from typing import Iterable, Iterator, Optional, Sequence
 
 from collector.github_client import GitHubClient, build_search_query, parse_repo_topics
-from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
+from collector.signals.base import Signal, SignalSource, from_iso, logger
 from collector.signals.big_orgs import blocked_owners
 from collector.signals.junk import junk_reason
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 from config.settings import parse_day_list, settings
 
 OVERFETCH = 5  # candidates fetched per wanted signal: filters drop some (GitHub caps a page at 100)
@@ -45,8 +45,6 @@ class GitHubSource(SignalSource):
     """
 
     name = "github"
-    signal_type = SignalType.TREND
-    cumulative_metric = True  # stars: what matters for "rising" is stars gained per day
 
     def __init__(
         self,

@@ -1,24 +1,14 @@
 from collections import Counter
 from typing import Optional, Sequence
-from urllib.parse import urlsplit
 
-from collector.github_client import GitHubClient, build_issue_search_query, parse_labels
+from collector.github_client import GitHubClient, build_issue_search_query
 from collector.signals.big_orgs import blocked_owners
-from collector.signals.pain_kinds import classify_pain
-from collector.signals.base import Signal, SignalSource, SignalType, from_iso, logger
+from core.pain_kinds import classify_pain
+from collector.signals.base import Signal, SignalSource, from_iso, logger
 from config.settings import settings
+from core.github_text import owner_of, parse_labels
 
 PAGE_SIZE = 100  # one search call per language; GitHub caps a page at 100
-
-
-def repository_of(issue_url: str) -> str:
-    """"owner/repo" from an issue URL such as https://github.com/owner/repo/issues/1."""
-    return "/".join(urlsplit(issue_url).path.strip("/").split("/")[:2])
-
-
-def owner_of(issue_url: str) -> str:
-    """Lower-case owner (organization or user) of the repository an issue URL points to."""
-    return repository_of(issue_url).split("/")[0].lower()
 
 
 def _thumbs_up(issue: dict) -> int:
@@ -53,12 +43,10 @@ class GitHubIssuesSource(SignalSource):
     gather reactions from a huge user base, and at most `max_per_owner` issues of
     one organization (or user) are kept, however many repositories it has.
 
-    Each issue is classified by its labels (collector/signals/pain_kinds.py).
+    Each issue is classified by its labels (core/pain_kinds.py).
     """
 
     name = "github_issues"
-    signal_type = SignalType.PAIN
-    in_topic_analytics = False
 
     def __init__(
         self,

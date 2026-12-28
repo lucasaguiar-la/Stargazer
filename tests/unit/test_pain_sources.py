@@ -3,7 +3,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from collector.signals.base import SignalType, SourceError
-from collector.signals.registry import SOURCES, pain_sources
+from collector.signals.registry import SOURCES
+from core.signal_sources import pain_sources
 from collector.signals.sources import (
     HackerNewsAskSource,
     StackOverflowUnansweredSource,

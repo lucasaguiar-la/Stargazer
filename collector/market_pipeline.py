@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from collector.languages import get_active_languages
+from core.languages import get_active_languages
 from collector.market_client import AdzunaClient, RemoteOKClient
 from collector.run_tracker import record_skipped, track_source
 from core.redact import redact_secrets

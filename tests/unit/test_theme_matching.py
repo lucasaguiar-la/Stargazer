@@ -6,7 +6,7 @@ import pytest
 from collector.signals.sources import HackerNewsSource
 from collector.signals.sources.hackernews import _load_vocabulary as real_load_vocabulary
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import SYNONYMS, parse_theme_list
+from core.themes import SYNONYMS, parse_theme_list
 from db.models import SignalRecord
 from db.signal_queries import theme_vocabulary
 
@@ -212,6 +212,6 @@ def test_the_default_vocabulary_survives_a_database_failure(monkeypatch):
 
 
 def test_hackernews_is_not_listed_as_a_source_without_themes():
-    from collector.signals.registry import sources_without_themes
+    from core.signal_sources import sources_without_themes
 
     assert set(sources_without_themes()) == {"reddit"}

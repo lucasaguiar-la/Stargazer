@@ -22,7 +22,7 @@ no themes.
 """
 from typing import Iterable, Optional
 
-from collector.languages import SUPPORTED_LANGUAGES, get_active_languages
+from core.languages import SUPPORTED_LANGUAGES, get_active_languages
 
 # Other spellings of a language that sources use as tags (dev.to has no `c++`).
 LANGUAGE_TAG_SPELLINGS = frozenset({"cpp", "csharp", "golang", "python3", "js", "ts"})
