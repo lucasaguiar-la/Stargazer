@@ -12,6 +12,7 @@ from core.languages import get_active_languages
 from config.settings import settings
 from core.metrics import get_stars_delta
 from core.redact import redact_secrets
+from core.timeutil import from_iso
 from core.transformer import calculate_engagement_score
 from db.models import Repository, RepositorySnapshot
 from db.session import SessionLocal
@@ -60,7 +61,7 @@ def _insert_snapshot(db: Session, repo_id: int, repo_data: dict) -> None:
 
     repo_created = repo_data.get("created_at")
     if repo_created:
-        created_dt = datetime.fromisoformat(repo_created.replace("Z", "+00:00"))
+        created_dt = from_iso(repo_created)
         age_days = (datetime.now(tz=timezone.utc) - created_dt).days
     else:
         age_days = 365

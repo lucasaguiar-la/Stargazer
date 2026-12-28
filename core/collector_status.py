@@ -8,6 +8,7 @@ from config.settings import Settings, settings as default_settings
 from core import signal_sources
 from core.languages import get_active_languages
 from core.redact import redact_secrets
+from core.timeutil import as_utc
 from db.models import CollectorRun
 
 # (source, interval setting) for every source the collector can run: the language
@@ -19,12 +20,6 @@ SOURCES = [
 ] + [(f"signals:{name}", "signals_collect_interval_hours") for name in signal_sources.SOURCES]
 
 SUCCESS_STATUSES = ("success", "partial")
-
-
-def _aware(value: Optional[datetime]) -> Optional[datetime]:
-    if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
 
 
 def is_enabled(source: str, cfg: Settings) -> bool:
@@ -87,8 +82,8 @@ def _latest_github_runs(db: Session, languages: list[str]) -> list[dict]:
         {
             "language": lang,
             "status": by_language[lang].status,
-            "started_at": _aware(by_language[lang].started_at),
-            "finished_at": _aware(by_language[lang].finished_at),
+            "started_at": as_utc(by_language[lang].started_at),
+            "finished_at": as_utc(by_language[lang].finished_at),
             "items_collected": by_language[lang].items_collected,
             "error_message": redact_secrets(by_language[lang].error_message),
         }
@@ -136,13 +131,13 @@ def get_sources_status(
             "interval_hours": interval_hours,
             "status": "never_run",
             "last_run": None,
-            "last_success_at": _aware(last_success_at),
+            "last_success_at": as_utc(last_success_at),
             "next_run_estimate": None,
             "overdue": False,
             "languages": None,
         }
         if last is not None:
-            started_at = _aware(last.started_at)
+            started_at = as_utc(last.started_at)
             entry.update(
                 status=last.status,
                 last_run={

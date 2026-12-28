@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import ClassVar, Optional, Sequence
 
 from core.signal_sources import SOURCES, SignalType
+from core.timeutil import from_iso  # noqa: F401  (re-exported for the source adapters)
 
 logger = logging.getLogger("stargazer.signals")
 
@@ -56,10 +57,6 @@ class Signal:
 
 def from_timestamp(ts: float) -> datetime:
     return datetime.fromtimestamp(ts, tz=timezone.utc)
-
-
-def from_iso(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
 class SignalSource(ABC):

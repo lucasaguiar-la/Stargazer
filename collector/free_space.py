@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from collector.github_client import GitHubClient, build_keyword_query, normalize_keyword
 from config.settings import settings
+from core.timeutil import as_utc, from_iso
 from db.models import KeywordCheck
 
 logger = logging.getLogger("stargazer.free_space")
@@ -44,12 +45,6 @@ class FreeSpaceResult:
     cached: bool = False
 
 
-def _aware(value: Optional[datetime]) -> Optional[datetime]:
-    if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
-
-
 def _competitor(result: dict) -> Optional[Competitor]:
     items = result.get("items") or []
     if not items:
@@ -60,7 +55,7 @@ def _competitor(result: dict) -> Optional[Competitor]:
         full_name=item["full_name"],
         url=item["html_url"],
         stars=int(item.get("stargazers_count") or 0),
-        pushed_at=datetime.fromisoformat(pushed.replace("Z", "+00:00")) if pushed else None,
+        pushed_at=from_iso(pushed) if pushed else None,
     )
 
 
@@ -73,12 +68,12 @@ def _from_row(row: KeywordCheck, cached: bool) -> FreeSpaceResult:
             full_name=name,
             url=getattr(row, f"{prefix}_url"),
             stars=getattr(row, f"{prefix}_stars") or 0,
-            pushed_at=_aware(getattr(row, f"{prefix}_pushed_at")),
+            pushed_at=as_utc(getattr(row, f"{prefix}_pushed_at")),
         )
 
     return FreeSpaceResult(
         keyword=row.keyword,
-        checked_at=_aware(row.checked_at),
+        checked_at=as_utc(row.checked_at),
         active_days=row.active_days,
         total_repos=row.total_repos,
         active_repos=row.active_repos,
@@ -117,7 +112,7 @@ def stored_check(
     if (
         last is not None
         and last.active_days == settings.free_space_active_days
-        and now - _aware(last.checked_at) < timedelta(hours=settings.free_space_cache_hours)
+        and now - as_utc(last.checked_at) < timedelta(hours=settings.free_space_cache_hours)
     ):
         return _from_row(last, cached=True)
     return None
