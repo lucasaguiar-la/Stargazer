@@ -1,7 +1,7 @@
 import logging
 from datetime import date, timedelta
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from core.languages import get_active_languages
@@ -101,8 +101,8 @@ def generate_report(report_type: str, language: str | None = None) -> bool:
         repos_count_stmt = select(func.count()).select_from(Repository)
         if language:
             repos_count_stmt = repos_count_stmt.where(
-                text("lower(repositories.language) = lower(:lang)")
-            ).params(lang=language)
+                func.lower(Repository.language) == language.lower()
+            )
         repos_tracked = db.scalar(repos_count_stmt) or 0
 
         content = {
