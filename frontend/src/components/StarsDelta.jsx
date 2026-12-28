@@ -7,7 +7,7 @@ export default function StarsDelta({ value, className = '' }) {
     ? `+${value.toLocaleString()}`
     : value.toLocaleString()
   return (
-    <span className={`text-xs font-mono tabular ${color} ${className}`}>
+    <span className={`text-xs font-mono tabular whitespace-nowrap ${color} ${className}`}>
       {arrow} {formatted}
     </span>
   )

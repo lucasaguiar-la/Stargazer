@@ -108,8 +108,8 @@ export default function Ranking({ language, onLanguageChange }) {
                   <th className="py-3 pr-4 label !font-normal hidden md:table-cell w-36">
                     Score
                   </th>
-                  <th className="text-right py-3 label !font-normal hidden sm:table-cell">
-                    30d
+                  <th className="text-right py-3 label !font-normal whitespace-nowrap hidden sm:table-cell">
+                    30 dias
                   </th>
                 </tr>
               </thead>

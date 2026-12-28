@@ -17,7 +17,7 @@ import { fmtNumber, fmtScore, fmtVelocity, plural, timeAgo } from '../lib/format
 const TABS = [
   { value: 'trending', label: 'Trending', hint: 'Temas corroborados por várias fontes' },
   { value: 'rising', label: 'Em ascensão', hint: 'Repositórios que mais ganham estrelas por dia' },
-  { value: 'pains', label: 'Dores', hint: 'Pedidos de feature, perguntas sem resposta e pedidos de ferramenta' },
+  { value: 'pains', label: 'Problemas', hint: 'Pedidos de feature, perguntas sem resposta e pedidos de ferramenta' },
 ]
 
 const WINDOW_OPTIONS = [
@@ -26,7 +26,7 @@ const WINDOW_OPTIONS = [
 ]
 
 const PAIN_SORT_OPTIONS = [
-  { value: 'thumbs_up', label: '👍 Votos' },
+  { value: 'thumbs_up', label: 'Votos' },
   { value: 'engagement', label: 'Engajamento' },
 ]
 
@@ -166,7 +166,7 @@ function TopicCard({ topic, rank }) {
         </div>
         <div className="text-right shrink-0">
           <p className="font-display font-bold text-2xl text-luar tabular leading-none">{fmtScore(topic.score)}</p>
-          <p className="font-mono text-[10px] text-soft uppercase tracking-[0.1em] mt-1">score</p>
+          <p className="text-[11px] text-soft mt-1">score</p>
         </div>
       </div>
 
@@ -204,8 +204,8 @@ function TopicCard({ topic, rank }) {
                   {s.top_signal.velocity_estimated && (
                     <span title={AWAITING_HINT}> (aguardando histórico)</span>
                   )}
-                  {' · '}p{Math.round(s.top_signal.percentile)}
-                  {' · '}
+                  {', '}p{Math.round(s.top_signal.percentile)}
+                  {', '}
                   {s.signal_count} {s.signal_count === 1 ? 'sinal' : 'sinais'}
                 </span>
               </span>
@@ -322,9 +322,9 @@ function TrendingTab({ languages }) {
             <p key={a.source}>
               <span className="font-mono">{a.source}</span>: aguardando histórico
               {a.estimated > 0 &&
-                ` · ${plural(a.estimated, 'sinal', 'sinais')} com velocidade estimada`}
+                `, ${plural(a.estimated, 'sinal', 'sinais')} com velocidade estimada`}
               {a.signals > 0 &&
-                ` · ${plural(a.signals, 'sinal', 'sinais')} sem velocidade, fora do ranking`}
+                `, ${plural(a.signals, 'sinal', 'sinais')} sem velocidade, fora do ranking`}
             </p>
           ))}
         </div>
@@ -356,7 +356,7 @@ export function RisingRow({ item, rank }) {
             <p className="text-soft text-xs line-clamp-2 leading-relaxed">{description}</p>
           )}
           <p className="text-xs text-soft">
-            {fmtNumber(item.metric)} {item.metric_label} no total ·{' '}
+            {fmtNumber(item.metric)} {item.metric_label} no total,{' '}
             {estimated
               ? `criado há ${fmtNumber(item.age_days)} ${item.age_days === 1 ? 'dia' : 'dias'}`
               : `observado por ${item.days_observed} ${item.days_observed === 1 ? 'dia' : 'dias'}`}
@@ -464,7 +464,7 @@ function FreeSpaceLine({ space }) {
       className="text-xs text-soft"
       title={`Busca no GitHub em ${checked}: repositórios que citam a palavra no nome, na descrição ou nos tópicos. É uma estimativa.`}
     >
-      Espaço livre · <span className="font-mono">{space.keyword}</span>:{' '}
+      Concorrência em <span className="font-mono">{space.keyword}</span>:{' '}
       {space.total_repos === 0 ? (
         'nenhum repositório'
       ) : (
@@ -472,7 +472,7 @@ function FreeSpaceLine({ space }) {
           {fmtNumber(space.total_repos)} repositórios, {fmtNumber(space.active_repos)} ativos
           {top && (
             <>
-              {' '}· maior ativo:{' '}
+              {'. '}Maior ativo:{' '}
               <ExternalTitle href={top.url} className="font-mono underline">
                 {top.full_name}
               </ExternalTitle>{' '}
@@ -520,7 +520,7 @@ export function PainRow({ pain }) {
         <div className="flex flex-col items-end gap-1 shrink-0 font-mono tabular">
           {isIssue ? (
             <>
-              <span className="text-sm text-luar">👍 {fmtNumber(pain.metric)}</span>
+              <span className="text-sm text-luar">{plural(pain.metric, 'voto', 'votos')}</span>
               <span className="text-xs text-soft">{fmtNumber(pain.reactions_total)} reações</span>
             </>
           ) : (
@@ -587,7 +587,7 @@ function PainsTab({ languages }) {
       <Toolbar
         note={
           data
-            ? `${fmtNumber(total)} dores · coletado ${timeAgo(data.meta?.last_collected_at)}`
+            ? `${plural(total, 'problema', 'problemas')}, coleta ${timeAgo(data.meta?.last_collected_at)}`
             : null
         }
       >
@@ -598,9 +598,9 @@ function PainsTab({ languages }) {
         options={[{ value: '', label: 'Todas as fontes' }, ...PAIN_SOURCES]}
         value={source}
         onChange={setSource}
-        label="Fonte da dor"
+        label="Fonte do problema"
       />
-      <Segmented options={kindOptions} value={kind} onChange={setKind} label="Tipo de dor" />
+      <Segmented options={kindOptions} value={kind} onChange={setKind} label="Tipo de problema" />
 
       {loading ? (
         <Loading />
@@ -608,8 +608,8 @@ function PainsTab({ languages }) {
         <ErrorState onRetry={retry} />
       ) : pains.length === 0 ? (
         <EmptyState
-          message="Nenhuma dor encontrada."
-          hint="As dores vêm de issues abertas no GitHub, perguntas sem resposta no Stack Overflow, Ask HN e pedidos de ferramenta. Verifique se as fontes estão habilitadas."
+          message="Nenhum problema encontrado."
+          hint="Os problemas vêm de issues abertas no GitHub, perguntas sem resposta no Stack Overflow, Ask HN e pedidos de ferramenta. Verifique se as fontes estão habilitadas."
         />
       ) : (
         <>

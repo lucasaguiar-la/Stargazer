@@ -21,7 +21,7 @@ export default function ThemeList({ topics, to = '/signals?tab=trending' }) {
                 </span>
               )}
               <span className="flex-1 min-w-0 truncate text-sm text-soft group-hover:text-luar transition-colors">
-                {lead ? `${lead.source} · ${lead.top_signal.title}` : '—'}
+                {lead ? `${lead.source}: ${lead.top_signal.title}` : '—'}
               </span>
               <span className="hidden md:inline font-mono text-xs text-soft shrink-0">
                 {topic.source_count} {topic.source_count === 1 ? 'fonte' : 'fontes'}

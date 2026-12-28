@@ -107,7 +107,7 @@ export default function LanguagePreview({ languages, loading }) {
         {fmtNumber(current.repository_count)} repositórios
         {current.demand_score != null && (
           <span title="Demanda no mercado de trabalho (0-100): percentil da stack entre as fontes de vagas">
-            {' '}· demanda de vagas {Math.round(current.demand_score * 100)}/100
+            {'. '}Demanda de vagas: {Math.round(current.demand_score * 100)}/100
           </span>
         )}
       </p>
@@ -142,10 +142,10 @@ export default function LanguagePreview({ languages, loading }) {
 
       <div className="border-t border-edge pt-4 flex flex-wrap items-center justify-between gap-2">
         <p className="hidden sm:block font-mono text-xs text-soft">
-          {leader >= 0 ? `Em destaque: quem mais ganhou estrelas em ${DAYS} dias.` : ''}
+          {leader >= 0 ? `Em laranja: quem mais ganhou estrelas em ${DAYS} dias.` : ''}
         </p>
         <Link to={exploreUrl('ranking', name)} className="text-sm text-luar hover:underline underline-offset-4 min-h-11 inline-flex items-center">
-          Ver ranking completo →
+          Ver ranking completo
         </Link>
       </div>
     </div>

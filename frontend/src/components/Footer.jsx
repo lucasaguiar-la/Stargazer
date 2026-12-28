@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { setAdminToken, useAdmin } from '../admin'
 import { checkAdminToken } from '../api/client'
 import logo from '../assets/brand/stargazer-horizontal-reverse.svg'
@@ -80,14 +81,17 @@ export default function Footer() {
         <img src={logo} alt="Stargazer" className="h-7 w-auto" />
         <div className="space-y-2">
           <p className="text-sm text-soft leading-relaxed">
-            Open source · por Lucas Aguiar ·{' '}
+            Feito por Lucas Aguiar,{' '}
             <a href="https://lucasaguiar.online" className="text-luar underline underline-offset-4 decoration-edge hover:decoration-luar">
               lucasaguiar.online
             </a>
             <br />
             Antes chamado Meridian.
           </p>
-          <div className="text-xs text-soft">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-soft">
+            <Link to="/status" className="underline underline-offset-4 hover:text-luar">
+              Status das fontes
+            </Link>
             <AdminToggle />
           </div>
         </div>
