@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings as default_settings
 from core import signal_sources
+from core.languages import get_active_languages
 from core.redact import redact_secrets
 from db.models import CollectorRun
 
@@ -45,10 +46,6 @@ def is_overdue(last_started_at: datetime, last_status: str, interval_hours: int,
     interval = timedelta(hours=interval_hours)
     tolerance = max(timedelta(minutes=30), interval * 0.25)
     return now > last_started_at + interval + tolerance
-
-
-def configured_languages(cfg: Settings) -> list[str]:
-    return [lang.strip().lower() for lang in cfg.languages.split(",") if lang.strip()]
 
 
 def aggregate_status(statuses: list[str]) -> str:
@@ -160,7 +157,7 @@ def get_sources_status(
                 overdue=enabled and is_overdue(started_at, last.status, interval_hours, now),
             )
         if source == "github" and last is not None:
-            runs = _latest_github_runs(db, configured_languages(cfg))
+            runs = _latest_github_runs(db, get_active_languages(cfg))
             entry["languages"] = runs
             if runs:
                 entry["status"] = aggregate_status([r["status"] for r in runs])
