@@ -1,0 +1,7 @@
+# The image installs its own dependencies and builds dist/ (frontend/Dockerfile).
+node_modules
+dist
+.venv
+.env
+.env.*
+*.local

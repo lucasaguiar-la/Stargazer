@@ -17,7 +17,7 @@ from collector.signal_labeling import (
     merge_themes,
     request_labels,
 )
-from collector.signals.pain_kinds import PainKind
+from core.pain_kinds import PainKind
 from config.settings import settings
 from db.models import CollectorRun, SignalRecord
 

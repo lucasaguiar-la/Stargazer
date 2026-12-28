@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 from ai.llm import LLMClient, LLMError, build_llm_client
 from collector.signal_labeling import PAIN_KINDS, Label, LabelItem, merge_themes, request_labels
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 from db.models import SignalRecord
 
 KIND_CHOICES = [*PAIN_KINDS, "none"]

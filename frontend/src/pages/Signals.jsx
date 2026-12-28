@@ -11,6 +11,8 @@ import Spinner from '../components/Spinner'
 import EmptyState from '../components/EmptyState'
 import PageHeader from '../components/PageHeader'
 import Segmented from '../components/Segmented'
+import { useFetch } from '../hooks/useFetch'
+import { fmtNumber, fmtScore, fmtVelocity, plural, timeAgo } from '../lib/format'
 
 const TABS = [
   { value: 'trending', label: 'Trending', hint: 'Temas corroborados por várias fontes' },
@@ -53,40 +55,6 @@ const AWAITING_HINT =
   'Velocidade estimada: estrelas ÷ dias desde a criação. A medida nos nossos snapshots substitui quando houver histórico suficiente.'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
-
-export function fmtNumber(n) {
-  return n == null ? '—' : n.toLocaleString('pt-BR')
-}
-
-function plural(n, one, many) {
-  return `${fmtNumber(n)} ${n === 1 ? one : many}`
-}
-
-function fmtScore(score) {
-  return score == null ? '—' : Math.round(score * 100)
-}
-
-function fmtVelocity(v) {
-  if (v == null) return '—'
-  const abs = Math.abs(v)
-  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2
-  const s = v.toLocaleString('pt-BR', { maximumFractionDigits: digits })
-  return v > 0 ? `+${s}` : s
-}
-
-export function timeAgo(isoString) {
-  if (!isoString) return '—'
-  const diff = (Date.now() - new Date(isoString).getTime()) / 1000
-  if (diff < 60) return 'agora'
-  if (diff < 3600) return `há ${Math.floor(diff / 60)} min`
-  if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`
-  const days = Math.floor(diff / 86400)
-  if (days < 30) return `há ${days} ${days === 1 ? 'dia' : 'dias'}`
-  const months = Math.floor(days / 30)
-  if (months < 12) return `há ${months} ${months === 1 ? 'mês' : 'meses'}`
-  const years = Math.floor(days / 365)
-  return `há ${years} ${years === 1 ? 'ano' : 'anos'}`
-}
 
 // ── shared controls ──────────────────────────────────────────────────────────
 
@@ -164,26 +132,6 @@ function ExternalTitle({ href, children, className = '' }) {
       {children}
     </a>
   )
-}
-
-// Fetch with loading/error state; `deps` re-run the fetch.
-export function useFetch(fetcher, deps) {
-  const [state, setState] = useState({ data: null, loading: true, error: false })
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let alive = true
-    setState((s) => ({ ...s, loading: true, error: false }))
-    fetcher()
-      .then((data) => alive && setState({ data, loading: false, error: false }))
-      .catch(() => alive && setState({ data: null, loading: false, error: true }))
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, attempt])
-
-  return { ...state, retry: () => setAttempt((a) => a + 1) }
 }
 
 // ── Trending ─────────────────────────────────────────────────────────────────

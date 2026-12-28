@@ -10,8 +10,10 @@ Everything here is a pure function over `SignalPoint`s: no DB, no clock.
 """
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Iterable, Optional, Sequence
+
+from core.timeutil import as_utc
 
 # A signal older than this decay weight no longer counts as corroboration
 # (0.25 = two half-lives).
@@ -52,10 +54,6 @@ class ScoringConfig:
     min_sample: int = 5
 
 
-def _aware(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-
-
 def percentile_ranks(values: Sequence[float]) -> list[float]:
     """Mid-rank percentile (0-100) of each value among `values`.
 
@@ -76,7 +74,7 @@ def percentile_ranks(values: Sequence[float]) -> list[float]:
 
 def decay_weight(published_at: datetime, now: datetime, half_life_days: float) -> float:
     """1.0 for a brand new signal, 0.5 after one half-life, and so on."""
-    age_days = max((_aware(now) - _aware(published_at)).total_seconds() / 86400, 0.0)
+    age_days = max((as_utc(now) - as_utc(published_at)).total_seconds() / 86400, 0.0)
     if half_life_days <= 0:
         return 1.0 if age_days == 0 else 0.0
     return 0.5 ** (age_days / half_life_days)

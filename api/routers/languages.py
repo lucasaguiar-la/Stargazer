@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 from api.dependencies import get_db
 from api.schemas.market import LanguageMarketOut, MarketSnapshotOut
 from api.schemas.repository import RepositoryOut, RepositoryListOut, RepositoryListMeta, SnapshotOut
-from config.settings import settings
-from core.market_demand import compute_demand, market_config_from_settings
-from db.market_queries import latest_readings
-from db.models import JobMarketSnapshot, Repository, RepositorySnapshot
+from db.models import Repository
+from db.queries.market import latest_market_snapshots
+from db.queries.repositories import latest_repository_snapshots
+from services.market import stack_demand
 
 router = APIRouter(prefix="/languages", tags=["languages"])
 
@@ -18,28 +18,13 @@ router = APIRouter(prefix="/languages", tags=["languages"])
 def list_languages(db: Session = Depends(get_db)) -> dict:
     # Latest job market snapshot per (language, source), summed across sources,
     # so each language gets a single open_positions_count alongside repository_count.
-    latest_market_subq = (
-        select(
-            JobMarketSnapshot.language,
-            JobMarketSnapshot.source,
-            func.max(JobMarketSnapshot.snapshot_date).label("max_date"),
-        )
-        .group_by(JobMarketSnapshot.language, JobMarketSnapshot.source)
-        .subquery("latest_market")
-    )
-
+    market = latest_market_snapshots()
     market_totals_subq = (
         select(
-            JobMarketSnapshot.language,
-            func.sum(JobMarketSnapshot.open_positions_count).label("open_positions_count"),
+            market.language,
+            func.sum(market.open_positions_count).label("open_positions_count"),
         )
-        .join(
-            latest_market_subq,
-            (JobMarketSnapshot.language == latest_market_subq.c.language)
-            & (JobMarketSnapshot.source == latest_market_subq.c.source)
-            & (JobMarketSnapshot.snapshot_date == latest_market_subq.c.max_date),
-        )
-        .group_by(JobMarketSnapshot.language)
+        .group_by(market.language)
         .subquery("market_totals")
     )
 
@@ -59,7 +44,7 @@ def list_languages(db: Session = Depends(get_db)) -> dict:
     ).all()
     # `open_positions_count` is the raw sum across sources (scales differ);
     # `demand_score` is the comparable 0-1 figure.
-    demand = compute_demand(latest_readings(db), market_config_from_settings(settings))["stacks"]
+    demand = stack_demand(db)["stacks"]
     return {
         "data": [
             {
@@ -83,35 +68,18 @@ def language_ranking(
 ):
     lang = language.lower()
 
+    snapshot = latest_repository_snapshots()
     sort_column = {
-        "stars": RepositorySnapshot.stars_count,
-        "engagement": RepositorySnapshot.engagement_score,
-        "growth": RepositorySnapshot.stars_delta_30d,
+        "stars": snapshot.stars_count,
+        "engagement": snapshot.engagement_score,
+        "growth": snapshot.stars_delta_30d,
     }[metric]
     # Ties broken by id so pages stay stable between requests.
     order_by = (sort_column.desc().nullslast(), Repository.id)
 
-    # Latest snapshot per repository using a subquery
-    latest_subq = (
-        select(
-            RepositorySnapshot.repository_id,
-            func.max(RepositorySnapshot.snapshot_date).label("max_date"),
-        )
-        .group_by(RepositorySnapshot.repository_id)
-        .subquery("latest")
-    )
-
     stmt = (
-        select(Repository, RepositorySnapshot)
-        .join(
-            latest_subq,
-            Repository.id == latest_subq.c.repository_id,
-        )
-        .join(
-            RepositorySnapshot,
-            (RepositorySnapshot.repository_id == latest_subq.c.repository_id)
-            & (RepositorySnapshot.snapshot_date == latest_subq.c.max_date),
-        )
+        select(Repository, snapshot)
+        .join(snapshot, snapshot.repository_id == Repository.id)
         .where(func.lower(Repository.language) == lang)
         .order_by(*order_by)
         .offset(offset)
@@ -120,7 +88,7 @@ def language_ranking(
 
     count_stmt = (
         select(func.count(Repository.id))
-        .join(latest_subq, Repository.id == latest_subq.c.repository_id)
+        .join(snapshot, snapshot.repository_id == Repository.id)
         .where(func.lower(Repository.language) == lang)
     )
 
@@ -147,25 +115,7 @@ def language_market(language: str, db: Session = Depends(get_db)):
     """Latest job market snapshot(s) for a language, one per collected source (e.g. Adzuna)."""
     lang = language.lower()
 
-    latest_subq = (
-        select(
-            JobMarketSnapshot.source,
-            func.max(JobMarketSnapshot.snapshot_date).label("max_date"),
-        )
-        .where(func.lower(JobMarketSnapshot.language) == lang)
-        .group_by(JobMarketSnapshot.source)
-        .subquery("latest_market")
-    )
-
-    stmt = (
-        select(JobMarketSnapshot)
-        .join(
-            latest_subq,
-            (JobMarketSnapshot.source == latest_subq.c.source)
-            & (JobMarketSnapshot.snapshot_date == latest_subq.c.max_date),
-        )
-        .where(func.lower(JobMarketSnapshot.language) == lang)
-    )
+    stmt = select(latest_market_snapshots(lang))
 
     rows = db.scalars(stmt).all()
     if not rows:

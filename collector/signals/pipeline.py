@@ -7,7 +7,7 @@ from sqlalchemy import case, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from collector.languages import get_active_languages
+from core.languages import get_active_languages
 from collector.run_tracker import finish_run, record_skipped, start_run
 from collector.signals.base import Signal, SignalSource
 from collector.signals.registry import build_enabled_sources

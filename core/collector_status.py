@@ -5,37 +5,26 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config.settings import Settings, settings as default_settings
+from core import signal_sources
+from core.languages import get_active_languages
 from core.redact import redact_secrets
+from core.timeutil import as_utc
 from db.models import CollectorRun
 
-# (source, interval setting) for every source the collector can run.
+# (source, interval setting) for every source the collector can run: the language
+# collection, the job market and each signal source (core/signal_sources.py).
 SOURCES = [
     ("github", "collect_interval_hours"),
     ("adzuna", "market_collect_interval_hours"),
     ("remoteok", "market_collect_interval_hours"),
-    ("signals:github", "signals_collect_interval_hours"),
-    ("signals:github_issues", "signals_collect_interval_hours"),
-    ("signals:stackoverflow", "signals_collect_interval_hours"),
-    ("signals:stackoverflow_unanswered", "signals_collect_interval_hours"),
-    ("signals:hackernews", "signals_collect_interval_hours"),
-    ("signals:hackernews_ask", "signals_collect_interval_hours"),
-    ("signals:tool_requests", "signals_collect_interval_hours"),
-    ("signals:devto", "signals_collect_interval_hours"),
-    ("signals:reddit", "signals_collect_interval_hours"),
-]
+] + [(f"signals:{name}", "signals_collect_interval_hours") for name in signal_sources.SOURCES]
 
 SUCCESS_STATUSES = ("success", "partial")
 
 
-def _aware(value: Optional[datetime]) -> Optional[datetime]:
-    if value is not None and value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value
-
-
 def is_enabled(source: str, cfg: Settings) -> bool:
     if source.startswith("signals:"):
-        return bool(getattr(cfg, f"signals_{source.split(':', 1)[1]}_enabled", False))
+        return signal_sources.is_enabled(source.split(":", 1)[1], cfg)
     if source == "adzuna":
         return bool(cfg.adzuna_app_id and cfg.adzuna_app_key)
     return True
@@ -52,10 +41,6 @@ def is_overdue(last_started_at: datetime, last_status: str, interval_hours: int,
     interval = timedelta(hours=interval_hours)
     tolerance = max(timedelta(minutes=30), interval * 0.25)
     return now > last_started_at + interval + tolerance
-
-
-def configured_languages(cfg: Settings) -> list[str]:
-    return [lang.strip().lower() for lang in cfg.languages.split(",") if lang.strip()]
 
 
 def aggregate_status(statuses: list[str]) -> str:
@@ -97,8 +82,8 @@ def _latest_github_runs(db: Session, languages: list[str]) -> list[dict]:
         {
             "language": lang,
             "status": by_language[lang].status,
-            "started_at": _aware(by_language[lang].started_at),
-            "finished_at": _aware(by_language[lang].finished_at),
+            "started_at": as_utc(by_language[lang].started_at),
+            "finished_at": as_utc(by_language[lang].finished_at),
             "items_collected": by_language[lang].items_collected,
             "error_message": redact_secrets(by_language[lang].error_message),
         }
@@ -146,13 +131,13 @@ def get_sources_status(
             "interval_hours": interval_hours,
             "status": "never_run",
             "last_run": None,
-            "last_success_at": _aware(last_success_at),
+            "last_success_at": as_utc(last_success_at),
             "next_run_estimate": None,
             "overdue": False,
             "languages": None,
         }
         if last is not None:
-            started_at = _aware(last.started_at)
+            started_at = as_utc(last.started_at)
             entry.update(
                 status=last.status,
                 last_run={
@@ -167,7 +152,7 @@ def get_sources_status(
                 overdue=enabled and is_overdue(started_at, last.status, interval_hours, now),
             )
         if source == "github" and last is not None:
-            runs = _latest_github_runs(db, configured_languages(cfg))
+            runs = _latest_github_runs(db, get_active_languages(cfg))
             entry["languages"] = runs
             if runs:
                 entry["status"] = aggregate_status([r["status"] for r in runs])

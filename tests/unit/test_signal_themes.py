@@ -5,7 +5,7 @@ import pytest
 from api.routers.signals import list_signals, trending_topics
 from collector.signals import pipeline
 from collector.signals.base import Signal, SignalType
-from collector.signals.themes import (
+from core.themes import (
     GENERIC_THEMES,
     KNOWN_LANGUAGE_TAGS,
     SYNONYMS,
@@ -245,6 +245,21 @@ def test_configured_categories_replace_the_default(db_session, monkeypatch):
     out = _trending(db_session)
     assert [t.theme for t in out.data] == ["ai"]
     assert [c.theme for c in out.categories] == ["llm"]
+
+
+def test_the_ranking_runs_without_the_api_on_the_settings_it_is_given(db_session):
+    from config.settings import settings
+    from services.trending import trending_topics as rank_themes
+
+    _seed(db_session, 1, "devto", "python", ["ai", "llm"], [50, 40, 30, 20, 10])
+    out = rank_themes(
+        db_session,
+        window_days=7,
+        limit=20,
+        cfg=settings.model_copy(update={"signals_theme_categories": "llm"}),
+    )
+    assert [t["topic"] for t in out["data"]] == ["ai"]
+    assert out["categories"] == [{"theme": "llm", "signal_count": 5}]
 
 
 # --- the two-sources rule applies to the theme --------------------------------------

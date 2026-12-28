@@ -20,7 +20,7 @@ from collector.label_eval import (
     write_csv,
 )
 from collector.signal_labeling import MAX_THEMES, TAG_THEME_SOURCES, Label
-from collector.signals.pain_kinds import PainKind
+from core.pain_kinds import PainKind
 from db.models import SignalRecord
 
 NOW = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)

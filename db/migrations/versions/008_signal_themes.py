@@ -9,7 +9,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 
 revision: str = "008"
 down_revision: Union[str, None] = "007"

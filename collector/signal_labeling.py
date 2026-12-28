@@ -1,6 +1,6 @@
 """A model labels the signals in batches: their themes, and what each pain asks for.
 
-The heuristics (`collector/signals/themes.py`, `pain_kinds.py`) give every signal
+The heuristics (`core/themes.py`, `pain_kinds.py`) give every signal
 themes from its own tags and a pain kind from its issue labels. This refines them
 with a model that reads the title as well, after each collection:
 
@@ -35,8 +35,8 @@ from sqlalchemy.orm import Session
 
 from ai.llm import LLMClient, LLMError, LLMErrorKind, build_llm_client
 from collector.run_tracker import finish_run, record_skipped, start_run
-from collector.signals.pain_kinds import PainKind
-from collector.signals.themes import extract_themes
+from core.pain_kinds import PainKind
+from core.themes import extract_themes
 from config.settings import settings
 from db.models import SignalRecord
 from db.session import SessionLocal

@@ -6,17 +6,9 @@ from sqlalchemy.orm import Session
 from api.dependencies import get_db
 from api.schemas.repository import RepositoryOut, SnapshotOut, RepositoryListOut, RepositoryListMeta
 from db.models import Repository, RepositorySnapshot
+from db.queries.repositories import latest_snapshot_of, latest_snapshots_of
 
 router = APIRouter(prefix="/repositories", tags=["repositories"])
-
-
-def _get_latest_snapshot(db: Session, repo_id: int) -> Optional[RepositorySnapshot]:
-    return db.scalar(
-        select(RepositorySnapshot)
-        .where(RepositorySnapshot.repository_id == repo_id)
-        .order_by(RepositorySnapshot.snapshot_date.desc())
-        .limit(1)
-    )
 
 
 @router.get("/{repo_id}", response_model=RepositoryOut)
@@ -25,7 +17,7 @@ def get_repository(repo_id: int, db: Session = Depends(get_db)):
     if not repo:
         raise HTTPException(status_code=404, detail="Repository not found")
     out = RepositoryOut.model_validate(repo)
-    snapshot = _get_latest_snapshot(db, repo_id)
+    snapshot = latest_snapshot_of(db, repo_id)
     if snapshot:
         out.latest_snapshot = SnapshotOut.model_validate(snapshot)
     return out
@@ -75,12 +67,14 @@ def search_repositories(
         stmt = stmt.where(func.lower(Repository.language) == language.lower())
 
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-    repos = db.scalars(stmt.offset(offset).limit(limit)).all()
+    # Ordered so pages stay stable between requests.
+    repos = db.scalars(stmt.order_by(Repository.id).offset(offset).limit(limit)).all()
+    snapshots = latest_snapshots_of(db, [repo.id for repo in repos])  # one query, not one per repo
 
     items = []
     for repo in repos:
         out = RepositoryOut.model_validate(repo)
-        snapshot = _get_latest_snapshot(db, repo.id)
+        snapshot = snapshots.get(repo.id)
         if snapshot:
             out.latest_snapshot = SnapshotOut.model_validate(snapshot)
         items.append(out)

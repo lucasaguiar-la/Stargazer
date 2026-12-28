@@ -10,7 +10,7 @@ from api.routers.signals import (
     signal_growth,
     trending_topics,
 )
-from collector.signals.pain_kinds import PainKind
+from core.pain_kinds import PainKind
 from db.models import SignalRecord, SignalSnapshot
 
 NOW = datetime.now(timezone.utc)

@@ -10,12 +10,11 @@ from collector.signals.base import (
     USER_AGENT,
     Signal,
     SignalSource,
-    SignalType,
     from_timestamp,
     logger,
 )
 from collector.signals.theme_matching import ThemeMatcher
-from collector.signals.themes import parse_theme_list
+from core.themes import parse_theme_list
 from config.settings import settings
 
 API_URL = "https://hn.algolia.com/api/v1/search"
@@ -28,7 +27,7 @@ VOCABULARY_DAYS = 30
 def _load_vocabulary(min_signals: int) -> set[str]:
     """Themes of the other sources, from the database; empty (with a warning) if it fails."""
     from db.session import SessionLocal
-    from db.signal_queries import theme_vocabulary
+    from db.queries.signals import theme_vocabulary
 
     db = None
     try:
@@ -70,7 +69,6 @@ class HackerNewsSource(SignalSource):
     """
 
     name = "hackernews"
-    signal_type = SignalType.TREND
 
     def __init__(
         self,

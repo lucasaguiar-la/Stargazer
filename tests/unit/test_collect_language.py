@@ -12,8 +12,10 @@ def _hit(n):
 
 
 @pytest.fixture
-def run(db_session, monkeypatch):
-    """`collect_language` against a throwaway database, with the Postgres upserts replaced."""
+def run(db_session, monkeypatch, isolated_run_tracker):
+    """`collect_language` against a throwaway database, with the Postgres upserts replaced.
+
+    The run row is written by collector/run_tracker.py, in its own (test) database."""
     monkeypatch.setattr(pipeline, "SessionLocal", lambda: db_session)
     monkeypatch.setattr(pipeline, "_upsert_repository", lambda db, data: data["id"])
     monkeypatch.setattr(pipeline, "_insert_snapshot", lambda db, repo_id, data: None)
@@ -26,7 +28,7 @@ def run(db_session, monkeypatch):
             result = pipeline.collect_language("python", client=client)
         except Exception as exc:  # the tests look at what it raised
             result = exc
-        return result, db_session.query(CollectorRun).one()
+        return result, isolated_run_tracker().query(CollectorRun).one()
 
     return go
 

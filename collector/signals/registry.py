@@ -1,12 +1,11 @@
-"""Registry of signal sources and their on/off toggles.
+"""The adapter of each signal source, and the ones the settings turn on.
 
-A source named `x` is enabled by the setting `signals_x_enabled`
-(env var SIGNALS_X_ENABLED). To add a source: write the adapter, register it in
-SOURCES and add the matching `signals_<name>_enabled` flag to the settings.
+What a source is (its kind, its metric, its toggle) is described in
+core/signal_sources.py; this module maps each of those names to the class that fetches
+it. To add a source: add it to core/signal_sources.py, write the adapter, register it
+in SOURCES and add the matching `signals_<name>_enabled` flag to the settings.
 """
-from config.settings import settings
-
-from collector.signals.base import SignalSource, SignalType
+from collector.signals.base import SignalSource
 from collector.signals.sources import (
     DevToSource,
     GitHubIssuesSource,
@@ -18,59 +17,28 @@ from collector.signals.sources import (
     StackOverflowUnansweredSource,
     ToolRequestsSource,
 )
+from core import signal_sources
 
 SOURCES: dict[str, type[SignalSource]] = {
-    GitHubSource.name: GitHubSource,
-    GitHubIssuesSource.name: GitHubIssuesSource,
-    StackOverflowSource.name: StackOverflowSource,
-    StackOverflowUnansweredSource.name: StackOverflowUnansweredSource,
-    HackerNewsSource.name: HackerNewsSource,
-    HackerNewsAskSource.name: HackerNewsAskSource,
-    ToolRequestsSource.name: ToolRequestsSource,
-    DevToSource.name: DevToSource,
-    RedditSource.name: RedditSource,
+    cls.name: cls
+    for cls in (
+        GitHubSource,
+        GitHubIssuesSource,
+        StackOverflowSource,
+        StackOverflowUnansweredSource,
+        HackerNewsSource,
+        HackerNewsAskSource,
+        ToolRequestsSource,
+        DevToSource,
+        RedditSource,
+    )
 }
 
-
-def is_enabled(name: str) -> bool:
-    return bool(getattr(settings, f"signals_{name}_enabled", False))
-
-
-def cumulative_sources() -> list[str]:
-    """Names of the sources whose metric accumulates (growth speed applies)."""
-    return [name for name, cls in SOURCES.items() if cls.cumulative_metric]
-
-
-def pain_sources() -> list[str]:
-    """Names of the sources whose signals are pains, enabled or not (old rows stay)."""
-    return [name for name, cls in SOURCES.items() if cls.signal_type is SignalType.PAIN]
-
-
-def non_analytics_sources() -> list[str]:
-    """Sources left out of the per-topic analytics, enabled or not (old rows stay)."""
-    return [name for name, cls in SOURCES.items() if not cls.in_topic_analytics]
-
-
-def sources_without_themes() -> dict[str, str]:
-    """{source: reason} for the per-topic sources whose signals carry no themes."""
-    return {
-        name: cls.no_themes_reason
-        for name, cls in SOURCES.items()
-        if cls.no_themes_reason and cls.in_topic_analytics
-    }
-
-
-def list_sources() -> list[dict]:
-    """Every known source with its toggle state and whether it can run."""
-    return [
-        {
-            "name": name,
-            "type": cls.signal_type.value,
-            "enabled": is_enabled(name),
-            "configured": cls().is_configured(),
-        }
-        for name, cls in SOURCES.items()
-    ]
+if list(SOURCES) != list(signal_sources.SOURCES):
+    raise RuntimeError(
+        "collector/signals/registry.py and core/signal_sources.py must list the same "
+        "sources in the same order"
+    )
 
 
 def build_enabled_sources() -> tuple[list[SignalSource], list[dict]]:
@@ -82,7 +50,7 @@ def build_enabled_sources() -> tuple[list[SignalSource], list[dict]]:
     sources: list[SignalSource] = []
     skipped: list[dict] = []
     for name, cls in SOURCES.items():
-        if not is_enabled(name):
+        if not signal_sources.is_enabled(name):
             continue
         source = cls()
         if source.is_configured():

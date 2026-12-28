@@ -8,15 +8,14 @@ from collector.signals.base import (
     USER_AGENT,
     Signal,
     SignalSource,
-    SignalType,
     SourceError,
     from_timestamp,
     logger,
 )
-from collector.signals.pain_kinds import PainKind
+from core.pain_kinds import PainKind
 from collector.signals.sources.hackernews import API_URL, ITEM_URL, title_matches
 from collector.signals.stackexchange import get_questions
-from collector.signals.themes import extract_themes
+from core.themes import extract_themes
 from collector.signals.tool_requests import HN_SEARCH_PHRASES, is_tool_request
 from config.settings import settings
 
@@ -37,8 +36,6 @@ class ToolRequestsSource(SignalSource):
     """
 
     name = "tool_requests"
-    signal_type = SignalType.PAIN
-    in_topic_analytics = False
 
     def __init__(
         self,

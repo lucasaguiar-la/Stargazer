@@ -6,19 +6,11 @@ import StarMap from '../components/landing/StarMap'
 import ThemeList from '../components/radar/ThemeList'
 import SourceStatusPanel, { failingSources } from '../components/SourceStatusPanel'
 import StarMark from '../components/StarMark'
+import { fmtNumber, timeAgo } from '../lib/format'
 import { REPO_URL } from '../links'
 
 const SOURCES = ['GitHub', 'Hacker News', 'dev.to', 'Stack Overflow', 'Vagas', 'Reddit (opcional)']
 const TITLE = 'font-display font-bold text-3xl sm:text-[44px] leading-[1.08] tracking-[-0.02em] text-luar'
-
-function timeAgo(isoString) {
-  if (!isoString) return '—'
-  const diff = (Date.now() - new Date(isoString).getTime()) / 1000
-  if (diff < 60) return 'agora'
-  if (diff < 3600) return `há ${Math.floor(diff / 60)} min`
-  if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`
-  return `há ${Math.floor(diff / 86400)} dias`
-}
 
 function Stat({ label, value, valueClass = 'text-luar', href }) {
   const Tag = href ? 'a' : 'div'
@@ -157,7 +149,7 @@ export default function Home() {
           ))}
         </div>
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Stat label="Repositórios" value={totalRepos > 0 ? totalRepos.toLocaleString('pt-BR') : '—'} />
+          <Stat label="Repositórios" value={totalRepos > 0 ? fmtNumber(totalRepos) : '—'} />
           <Stat label="Linguagens" value={languages.length > 0 ? languages.length : '—'} />
           <Stat label="Última coleta" value={timeAgo(lastFinished)} />
           <Stat

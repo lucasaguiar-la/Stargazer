@@ -1,4 +1,3 @@
-from collections import Counter
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from typing import Optional
@@ -15,47 +14,34 @@ from api.schemas.signal import (
     PainListOut,
     PainSignalOut,
     RisingOut,
-    RisingSignalOut,
     SignalGrowthOut,
     SignalGrowthSeriesOut,
     SignalListMeta,
     SignalListOut,
     SignalOut,
     SignalSourceOut,
-    TrendingAwaitingOut,
-    TrendingCategoryOut,
-    TrendingNoThemesOut,
     TrendingOut,
-    TrendingStackDemandOut,
 )
 from collector.free_space import result_from_row
-from collector.signals.base import SignalType
-from collector.signals.pain_kinds import PainKind
 from collector.signals.pipeline import collect_signals
-from collector.signals.registry import (
-    cumulative_sources,
-    is_enabled,
+from config.settings import settings
+from core.github_text import repository_of
+from core.pain_kinds import PainKind
+from core.signal_growth import week_start, weekly_growth
+from core.signal_sources import (
+    GITHUB_ISSUES,
+    SignalType,
     list_sources,
     non_analytics_sources,
     pain_sources,
-    sources_without_themes,
 )
-from collector.signals.sources.github_issues import GitHubIssuesSource, repository_of
-from collector.signals.themes import normalize_theme, theme_categories
-from config.settings import settings
-from core.market_demand import compute_demand, market_config_from_settings
-from core.signal_growth import week_start, weekly_growth
-from core.signal_scoring import ScoringConfig, SignalPoint, score_topics
-from core.signal_velocity import ESTIMATED, growth_speed
-from core.title_dedup import near_duplicates
-from db.market_queries import latest_readings
 from db.models import SignalRecord, SignalSnapshot
-from db.signal_queries import (
+from db.queries.signals import (
     PAIN_STALE_AFTER_CYCLES,
     latest_keyword_checks,
     list_pains,
-    window_series,
 )
+from services import rising, trending
 
 router = APIRouter(prefix="/signals", tags=["signals"])
 
@@ -140,7 +126,7 @@ def pain_signals(
     floors = (
         {name: min_reactions for name in sources}
         if min_reactions is not None
-        else {GitHubIssuesSource.name: settings.signals_github_issues_min_reactions}
+        else {GITHUB_ISSUES: settings.signals_github_issues_min_reactions}
     )
     rows, total, last_collected_at, kinds = list_pains(
         db,
@@ -162,7 +148,7 @@ def pain_signals(
         data=[
             PainSignalOut(
                 source=r.source,
-                repository=repository_of(r.url) if r.source == GitHubIssuesSource.name else None,
+                repository=repository_of(r.url) if r.source == GITHUB_ISSUES else None,
                 title=r.title,
                 url=r.url,
                 tags=list(r.tags or []),
@@ -250,27 +236,6 @@ def signal_growth(
     return SignalGrowthOut(topic=topic, weeks=weeks, series=series)
 
 
-def _repeated_signals(entries: list[dict], threshold: float) -> dict[int, int]:
-    """{id of a repeat: id of the signal that stays}, per source (see core/title_dedup.py).
-
-    The best of a group of near-identical titles is the one with the highest raw
-    metric. Only signals with themes are compared, since only those are ranked.
-    """
-    per_source: dict[str, dict[int, tuple[str, int]]] = {}
-    for entry in entries:
-        row = entry["latest"]
-        if not row.themes:
-            continue
-        signals = per_source.setdefault(row.source, {})
-        if row.signal_id not in signals or row.metric > signals[row.signal_id][1]:
-            signals[row.signal_id] = (row.title, row.metric)
-    repeated: dict[int, int] = {}
-    for signals in per_source.values():
-        items = [(sid, title, metric) for sid, (title, metric) in sorted(signals.items())]
-        repeated.update(near_duplicates(items, threshold))
-    return repeated
-
-
 @router.get("/trending", response_model=TrendingOut)
 def trending_topics(
     window_days: int = Query(7, ge=1, le=90, description="Time window of the percentiles"),
@@ -317,140 +282,16 @@ def trending_topics(
     count, to be used as a filter: `category=ai` ranks the themes of the signals
     that carry `ai`.
     """
-    now = datetime.now(timezone.utc)
-    since = now.date() - timedelta(days=window_days - 1)
-    cumulative = set(cumulative_sources())
-    language = language.strip().lower() if language and language.strip() else None
-    category = normalize_theme(category) if category and category.strip() else None
-    categories = set(theme_categories())
-    unranked = categories | ({category} if category else set())
-
-    # Each (signal, language) is ranked by its latest snapshot in the window,
-    # except for cumulative metrics (GitHub stars): those are ranked by growth
-    # speed, measured on the snapshots or, before there are two, estimated from
-    # the age. The signal then counts once under each of its themes (the same one
-    # under two languages keeps a measured speed over an estimate, then the best).
-    points: dict[tuple[int, str], SignalPoint] = {}
-    languages_by_theme: dict[str, Counter] = {}
-    awaiting: Counter = Counter()
-    category_signals: dict[str, set[int]] = {}
-    no_themes = sources_without_themes()
-    left_out: dict[str, set[int]] = {}
-    entries = list(
-        window_series(
-            db,
-            since,
-            signal_type.value if signal_type else None,
-            topic=language,
-            exclude_sources=non_analytics_sources(),
-        ).values()
-    )
-    repeated = _repeated_signals(entries, settings.signals_title_dedup_similarity)
-    # The story that stays also carries the themes of its repeats: two questions with
-    # the same title can be tagged differently, and no theme should lose its signal.
-    themes_of: dict[int, list[str]] = {}
-    for entry in entries:
-        row = entry["latest"]
-        themes_of.setdefault(repeated.get(row.signal_id, row.signal_id), []).extend(row.themes or [])
-    for entry in entries:
-        row = entry["latest"]
-        if row.source in no_themes:
-            left_out.setdefault(row.source, set()).add(row.signal_id)
-        if not row.themes or row.signal_id in repeated:
-            continue
-        themes = list(dict.fromkeys(themes_of[row.signal_id]))
-        for theme in categories.intersection(themes):
-            category_signals.setdefault(theme, set()).add(row.signal_id)
-        if category and category not in themes:
-            continue
-        ranked_themes = [theme for theme in themes if theme not in unranked]
-        if not ranked_themes:
-            continue
-        rank_value = None
-        estimated = False
-        if row.source in cumulative:
-            speed = growth_speed(
-                entry["points"], row.created_at, settings.signals_velocity_min_days
-            )
-            if speed is None:
-                awaiting[row.source] += 1
-                continue
-            rank_value = speed["per_day"]
-            estimated = speed["basis"] == ESTIMATED
-        for theme in ranked_themes:
-            languages_by_theme.setdefault(theme, Counter())[row.topic] += 1
-            point = SignalPoint(
-                signal_id=row.signal_id,
-                source=row.source,
-                signal_type=row.signal_type,
-                topic=theme,
-                title=row.title,
-                url=row.url,
-                metric=row.metric,
-                metric_label=row.metric_label,
-                published_at=row.published_at,
-                rank_value=rank_value,
-                estimated=estimated,
-            )
-            key = (row.signal_id, theme)
-            kept = points.get(key)
-            if kept is None or (not point.estimated, point.value) > (not kept.estimated, kept.value):
-                points[key] = point
-    estimated_signals: dict[str, set[int]] = {}
-    for point in points.values():
-        if point.estimated:
-            estimated_signals.setdefault(point.source, set()).add(point.signal_id)
-    result = score_topics(
-        points.values(),
-        now,
-        ScoringConfig(
-            half_life_days=settings.signals_decay_half_life_days,
-            min_sources=settings.signals_trending_min_sources,
-            min_percentile=settings.signals_trending_min_percentile,
-            top_n=settings.signals_trending_top_n,
-            min_sample=settings.signals_percentile_min_sample,
-        ),
-    )
-    for topic in result["topics"]:
-        counts = languages_by_theme[topic["topic"]]
-        topic["languages"] = [lang for lang, _ in sorted(counts.items(), key=lambda c: (-c[1], c[0]))]
-    topics = result["topics"]
-    stack_demand = None
-    if language:
-        demand = compute_demand(latest_readings(db), market_config_from_settings(settings))["stacks"]
-        stack_demand = TrendingStackDemandOut(
-            language=language, demand_score=(demand.get(language) or {}).get("demand_score")
-        )
-    if trending_only:
-        topics = [t for t in topics if t["trending"]]
     return TrendingOut(
-        window_days=window_days,
-        language=language,
-        category=category,
-        categories=[
-            TrendingCategoryOut(theme=theme, signal_count=len(ids))
-            for theme, ids in sorted(category_signals.items(), key=lambda c: (-len(c[1]), c[0]))
-        ],
-        generated_at=now,
-        stack_demand=stack_demand,
-        sources_without_themes=[
-            TrendingNoThemesOut(
-                source=name, reason=reason, signal_count=len(left_out.get(name, ()))
-            )
-            for name, reason in no_themes.items()
-            if name in left_out or is_enabled(name)
-        ],
-        sources_scored=result["sources_scored"],
-        sources_skipped=result["sources_skipped"],
-        awaiting_history=[
-            TrendingAwaitingOut(
-                source=name,
-                signals=awaiting[name],
-                estimated=len(estimated_signals.get(name, ())),
-            )
-            for name in sorted(set(awaiting) | set(estimated_signals))
-        ],
-        data=topics[:limit],
+        **trending.trending_topics(
+            db,
+            window_days=window_days,
+            limit=limit,
+            trending_only=trending_only,
+            signal_type=signal_type.value if signal_type else None,
+            language=language,
+            category=category,
+        )
     )
 
 
@@ -471,52 +312,7 @@ def rising_signals(
     counted in `awaiting_history`. `measured` and `estimated` count the ranked
     ones by basis, beyond the `limit`.
     """
-    now = datetime.now(timezone.utc)
-    since = now.date() - timedelta(days=window_days - 1)
-    series = window_series(
-        db,
-        since,
-        topic=topic.strip().lower() if topic else None,
-        sources=cumulative_sources(),
-    )
-
-    ranked, awaiting = [], 0
-    for entry in series.values():
-        row = entry["latest"]
-        speed = growth_speed(
-            entry["points"], row.created_at, settings.signals_velocity_min_days
-        )
-        if speed is None:
-            awaiting += 1
-            continue
-        ranked.append(
-            RisingSignalOut(
-                source=row.source,
-                topic=row.topic,
-                title=row.title,
-                url=row.url,
-                tags=list(row.tags or []),
-                metric=row.metric,
-                metric_label=row.metric_label,
-                velocity_per_day=speed["per_day"],
-                basis=speed["basis"],
-                age_days=speed["age_days"],
-                days_observed=speed["days_observed"],
-                change=speed["change"],
-                first_seen=speed["first_date"],
-                last_seen=speed["last_date"],
-            )
-        )
-    ranked.sort(key=lambda r: (-r.velocity_per_day, -r.metric, r.url))
-    estimated = sum(1 for r in ranked if r.basis == ESTIMATED)
-    return RisingOut(
-        window_days=window_days,
-        generated_at=now,
-        awaiting_history=awaiting,
-        measured=len(ranked) - estimated,
-        estimated=estimated,
-        data=ranked[:limit],
-    )
+    return RisingOut(**rising.rising_signals(db, window_days=window_days, limit=limit, topic=topic))
 
 
 @router.post("/collect", dependencies=[Depends(require_admin)])
